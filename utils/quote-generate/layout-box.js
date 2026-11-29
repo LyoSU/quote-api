@@ -55,6 +55,14 @@ function leaf (canvas, opts = {}) {
 }
 
 /**
+ * A canvas-less leaf of a fixed size, drawn by `paint` (a checkbox, a
+ * hairline) or left blank. `stretch` fills the parent's inner width.
+ */
+function custom (w, h, opts = {}) {
+  return { kind: 'leaf', canvas: null, role: 'block', w, h, stretch: !!opts.stretch, paint: opts.paint || null }
+}
+
+/**
  * A container. dir: 'col' | 'row'; gap between children; pad inside;
  * align: 'start' | 'center' | 'end' (cross axis); justify: 'start' | 'between'
  * (row main axis); bg/fg: painters called with (ctx, node) before/after
@@ -174,6 +182,8 @@ function render (ctx, n) {
   if (n.kind === 'leaf') {
     if (n.paint) {
       n.paint(ctx, n)
+    } else if (!n.canvas) {
+      // custom() leaf without a painter: blank space
     } else if (n.canvas.width > n.w + 1) {
       // Overflowing leaf (e.g. a long name sharing a row with a tag):
       // trim the trailing edge on a whole glyph instead of a mid-glyph cut.
@@ -209,4 +219,4 @@ function fadeOverflow (n) {
   return out
 }
 
-module.exports = { leaf, box, measure, place, render }
+module.exports = { leaf, custom, box, measure, place, render }

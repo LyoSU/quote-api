@@ -23,7 +23,7 @@
 const { createCanvas } = require('canvas')
 const { drawMultilineText } = require('./text-renderer')
 const { drawLabel, drawRoundRect, capHeight, setOptical } = require('./canvas-utils')
-const { leaf, box, measure, place, render } = require('./layout-box')
+const { leaf, custom, box, measure, place, render } = require('./layout-box')
 const { fontMetrics, loadCustomEmojiImage } = require('./text-prepare')
 const { downloadMediaImage } = require('./media')
 const { hexToRgb, colorLuminance } = require('./color')
@@ -167,9 +167,7 @@ async function loadSticker (sticker, size, o) {
 function checkboxLeaf (done, o) {
   const d = o.s(CARD.checkbox)
   const band = capHeight(o.s(CARD.body))
-  return leaf(createCanvas(1, 2), {
-    w: d,
-    h: band,
+  return custom(d, band, {
     paint: (ctx, n) => {
       const cx = n.x + d / 2
       const cy = n.y + n.h / 2

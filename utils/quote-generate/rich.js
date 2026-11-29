@@ -21,7 +21,7 @@ const { createCanvas } = require('canvas')
 const { prepareText, fontMetrics, getMeasureCtx } = require('./text-prepare')
 const { shrinkWrap } = require('./text-layout')
 const { renderText } = require('./text-render')
-const { leaf, box, measure, place, render } = require('./layout-box')
+const { leaf, custom, box, measure, place, render } = require('./layout-box')
 const { drawRoundRect, drawQuoteIcon, drawLabel, setOptical, capHeight } = require('./canvas-utils')
 const { hexToRgb, normalizeColor } = require('./color')
 
@@ -629,16 +629,7 @@ async function drawRich (rich, o) {
     const lw = Math.max(1, Math.round(o.scale))
     if (lw > room) return null
     const alpha = o.light ? R.hairline.light : R.hairline.dark
-    const node = {
-      kind: 'leaf',
-      canvas: createCanvas(2, 2),
-      srcY: 0,
-      srcH: 2,
-      trimT: 0,
-      role: 'block',
-      w: 1,
-      h: lw,
-      bleed: false,
+    const node = custom(1, lw, {
       stretch: true,
       paint: (ctx, n) => {
         ctx.save()
@@ -646,7 +637,7 @@ async function drawRich (rich, o) {
         ctx.fillRect(n.x, n.y, n.w, n.h)
         ctx.restore()
       }
-    }
+    })
     return { node, cut: false }
   }
 
