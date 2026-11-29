@@ -238,8 +238,9 @@ function capHeight (fontSize, bold) {
   const key = `${bold ? 'b' : 'r'}${fontSize}`
   let cap = capCache.get(key)
   if (cap === undefined) {
-    const ctx = createCanvas(1, 1).getContext('2d')
+    const ctx = require('./text-prepare').getMeasureCtx()
     ctx.font = `${bold ? 'bold ' : ''}${fontSize}px NotoSans`
+    ctx.textBaseline = 'alphabetic'
     cap = ctx.measureText('H').actualBoundingBoxAscent || fontSize * 0.714
     capCache.set(key, cap)
   }
@@ -257,11 +258,12 @@ function setOptical (canvas, t, b) {
 // text — glyph shapes never change the box.
 function drawLabel (text, fontSize, color, opts = {}) {
   // Lazy require — canvas-utils is loaded by layout-box before text-prepare.
-  const { fontMetrics } = require('./text-prepare')
+  const { fontMetrics, getMeasureCtx } = require('./text-prepare')
   const { ascent, descent } = fontMetrics(fontSize)
   const font = `${opts.bold ? 'bold ' : ''}${fontSize}px ${fontFamily(text)}`
-  const measure = createCanvas(1, 1).getContext('2d')
+  const measure = getMeasureCtx()
   measure.font = font
+  measure.textBaseline = 'alphabetic'
   // A one-line label never runs past `maxWidth`: the tail yields to "…".
   if (opts.maxWidth && measure.measureText(text).width > opts.maxWidth) {
     const chars = Array.from(text)

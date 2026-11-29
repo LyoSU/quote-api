@@ -18,7 +18,7 @@
 // ending with "…" like long plain text.
 
 const { createCanvas } = require('canvas')
-const { prepareText, fontMetrics } = require('./text-prepare')
+const { prepareText, fontMetrics, getMeasureCtx } = require('./text-prepare')
 const { shrinkWrap } = require('./text-layout')
 const { renderText } = require('./text-render')
 const { leaf, box, measure, place, render } = require('./layout-box')
@@ -755,8 +755,9 @@ const xCache = new Map()
 function xHeight (size) {
   let v = xCache.get(size)
   if (v === undefined) {
-    const ctx = createCanvas(1, 1).getContext('2d')
+    const ctx = getMeasureCtx()
     ctx.font = `${size}px NotoSans`
+    ctx.textBaseline = 'alphabetic'
     v = ctx.measureText('x').actualBoundingBoxAscent || size * 0.53
     xCache.set(size, v)
   }
