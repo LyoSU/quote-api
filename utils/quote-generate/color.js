@@ -42,6 +42,10 @@ class ColorContrast {
 }
 
 function hexToRgb (hex) {
+  // normalizeColor() hands back `rgba(r, g, b, a)` for any color with alpha
+  // (#rrggbbaa, rgba(), transparent) — take its RGB, the alpha is dropped.
+  const rgb = /^rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(hex)
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])]
   hex = String(hex).replace(/^#/, '')
   if (hex.length === 3) {
     hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2]
