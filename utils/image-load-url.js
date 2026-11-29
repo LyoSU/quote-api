@@ -12,9 +12,11 @@ const MAX_REDIRECTS = 5
 // localhost or other containers on the docker network. Private addresses are
 // refused after DNS resolution (and the connection uses that checked address,
 // so DNS rebinding can't swap it), on every redirect hop. The self-hosted Bot
-// API host (BOT_API_ROOT) may legitimately be internal and is always allowed,
-// as are hosts in IMAGE_HOST_ALLOWLIST (comma-separated). Tests that serve
-// fixtures from localhost set ALLOW_PRIVATE_IMAGE_URLS=1.
+// API server (BOT_API_ROOT) may legitimately be internal: its file-download
+// route (same origin, /file/bot…) is allowed, nothing else on that host — the
+// same loader fetches caller-supplied URLs. Hosts in IMAGE_HOST_ALLOWLIST
+// (comma-separated) are allowed outright. Tests that serve fixtures from
+// localhost set ALLOW_PRIVATE_IMAGE_URLS=1.
 function isPrivateIp (ip) {
   if (net.isIPv6(ip)) {
     const v = ip.toLowerCase()
@@ -30,15 +32,20 @@ function isPrivateIp (ip) {
     (a === 192 && b === 168)
 }
 
-function allowedHosts () {
-  const hosts = new Set()
+function isAllowed (parsed) {
+  // An explicit switch: '0' / 'false' must not turn the guard off.
+  if (/^(1|true|yes|on)$/i.test(process.env.ALLOW_PRIVATE_IMAGE_URLS || '')) return true
   if (process.env.BOT_API_ROOT) {
-    try { hosts.add(new URL(process.env.BOT_API_ROOT).hostname) } catch (_) {}
+    try {
+      const root = new URL(process.env.BOT_API_ROOT)
+      // pathname is already normalized, so ../ can't climb out of the prefix.
+      const filePrefix = root.pathname.replace(/\/+$/, '') + '/file/bot'
+      if (parsed.origin === root.origin && parsed.pathname.startsWith(filePrefix)) return true
+    } catch (_) {}
   }
-  for (const h of (process.env.IMAGE_HOST_ALLOWLIST || '').split(',')) {
-    if (h.trim()) hosts.add(h.trim().toLowerCase())
-  }
-  return hosts
+  const host = parsed.hostname.toLowerCase()
+  return (process.env.IMAGE_HOST_ALLOWLIST || '').split(',')
+    .some((h) => h.trim() && h.trim().toLowerCase() === host)
 }
 
 function guardedLookup (hostname, options, callback) {
@@ -67,9 +74,7 @@ function doRequest (url, filter, redirectCount) {
       headers: { 'User-Agent': 'curl/8.4.0' }
     }
 
-    const guarded = !process.env.ALLOW_PRIVATE_IMAGE_URLS &&
-      !allowedHosts().has(parsed.hostname.toLowerCase())
-    if (guarded) {
+    if (!isAllowed(parsed)) {
       // IP literals skip DNS lookup entirely, so check them up front.
       const literal = parsed.hostname.replace(/^\[|\]$/g, '')
       if (net.isIP(literal)) {
