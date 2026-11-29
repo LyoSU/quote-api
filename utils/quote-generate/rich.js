@@ -267,6 +267,7 @@ async function drawRich (rich, o) {
     // Laid out LTR (icon room on the right); mirror() flips the whole tree
     // for RTL, which puts that room on the left, under the icon.
     return box({
+      stretch: true, // spans the column like the composer's quote block
       gap: s(b.gap),
       pad: { t: s(b.padY), r: padIcon, b: s(b.padY), l: padSide },
       bg: (ctx, n) => {

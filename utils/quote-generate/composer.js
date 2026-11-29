@@ -271,11 +271,11 @@ function drawQuote (options) {
   // edge-to-edge media is lit by it too instead of cutting it off.
   const bubbleRim = P.glass && !mediaOnly
     ? (ctx, n) => {
-        ctx.save()
-        ctx.translate(n.x, n.y)
-        paintGlass(ctx, n.w, n.h, radii, tailSize, s(P.glass), tailTop, lightFill)
-        ctx.restore()
-      }
+      ctx.save()
+      ctx.translate(n.x, n.y)
+      paintGlass(ctx, n.w, n.h, radii, tailSize, s(P.glass), tailTop, lightFill)
+      ctx.restore()
+    }
     : null
 
   let root
@@ -485,7 +485,10 @@ function codeBlock (P, s, textColor, canvas) {
 // the partial-quote body (accent = quoted sender's color).
 function accentBlock (P, s, accent, { icon = false, children, stripe = null, patternEmoji = null }) {
   const b = P.block
+  // Stretches to the content column (placement only — it never widens the
+  // bubble): a reply over full-bleed media spans the bubble like the media.
   return box({
+    stretch: true,
     gap: s(b.gap),
     pad: { t: s(b.padY), r: s(icon ? b.padRIcon : b.padR), b: s(b.padY), l: s(b.padL) },
     bg: (ctx, n) => {
