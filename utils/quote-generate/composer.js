@@ -38,6 +38,7 @@ function drawQuote (options) {
     topic, // pre-rendered forum topic line (cards.js drawTopicLine) or null
     groupPos = 'single', // single | first | middle | last — corners facing a same-sender neighbour flatten
     isQuote,
+    captionAbove, // Telegram "show caption above media"
     style
   } = options
 
@@ -134,8 +135,10 @@ function drawQuote (options) {
   const isRound = mediaType === 'video_note' // round video — circular mask
   const hasCaption = Boolean(text) || (Array.isArray(textBlocks) && textBlocks.length > 0) || Boolean(attachment)
   const flushable = !!mediaCanvas && !mediaOnly && !isSticker && !isRound
-  const flushBottom = flushable && !hasCaption
-  const flushTop = flushable && !nameCanvas && !(isForward && forwardLabel) && !reply
+  // A caption shown above the media moves the media to the bubble bottom.
+  const textAbove = !!captionAbove && !!mediaCanvas && hasCaption && !attachment
+  const flushBottom = flushable && (textAbove || !hasCaption)
+  const flushTop = flushable && !textAbove && !nameCanvas && !(isForward && forwardLabel) && !reply
 
   let mediaNode = null
   let mediaCover = false // set below: the media fills a wider bubble by cropping
@@ -295,7 +298,9 @@ function drawQuote (options) {
       pad: mediaOnly ? 0 : bubblePad,
       minW: mediaOnly ? 0 : s(P.minWidth),
       bg: bubbleBg,
-      children: [headerNode, forwardNode, replyNode, mediaNode, attachmentNode, textNode]
+      children: textAbove
+        ? [headerNode, forwardNode, replyNode, textNode, mediaNode]
+        : [headerNode, forwardNode, replyNode, mediaNode, attachmentNode, textNode]
     })
   }
 
