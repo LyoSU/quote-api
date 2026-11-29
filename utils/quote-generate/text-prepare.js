@@ -91,22 +91,29 @@ function buildStyledChars (text, entities) {
 
   // Apply entity array
   if (Array.isArray(entities)) {
+    // Overlapping in-range entities are still N×len work: cap the total at
+    // 16 styles per char (Telegram text stacks far fewer).
+    let budget = styledChars.length * 16
     for (const entity of entities) {
+      // One malformed entity (null, offset past the text) must not throw and
+      // cost the whole message its formatting.
+      if (!entity || !Number.isInteger(entity.offset) || !Number.isInteger(entity.length)) continue
+
       const style = ENTITY_TYPES_MONOSPACE.includes(entity.type)
         ? 'monospace'
         : ENTITY_TYPES_MENTION.includes(entity.type)
           ? 'mention'
           : entity.type
 
-      // One malformed entity (offset past the text) must not throw and cost
-      // the whole message its formatting.
-      if (!entity || !Number.isInteger(entity.offset) || !Number.isInteger(entity.length)) continue
       if (entity.type === 'custom_emoji' && styledChars[entity.offset]) {
         styledChars[entity.offset].customEmojiId = entity.custom_emoji_id
       }
 
-      for (let i = entity.offset; i < entity.offset + entity.length; i++) {
-        if (styledChars[i]) styledChars[i].styles.push(style)
+      // Clamp to the text: a huge length (or an offset ≥ 2^53, where i++
+      // stops advancing) would otherwise spin this loop indefinitely.
+      const end = Math.min(entity.offset + entity.length, styledChars.length)
+      for (let i = Math.max(entity.offset, 0); i < end && budget > 0; i++, budget--) {
+        styledChars[i].styles.push(style)
       }
     }
   }
