@@ -49,6 +49,7 @@ const CARD = {
   ],
   giftW: 264, // gift card width (capped by the bubble's media width); the gift's text wraps to it
   tint: 0.1, // card backdrop: accent at this alpha (classic has no block tint of its own)
+  neutral: { dark: 0.06, light: 0.04 }, // glass card backdrop: text color at this alpha
   icon: 40, // giveaway emoji
   star: { dark: '#ffc53d', light: '#d98a00' }, // Telegram Stars gold, per theme
   storyDisc: 44, // forwarded-story row disc (= row.disc)
@@ -135,11 +136,18 @@ function renderTree (root, scale) {
 }
 
 // Rounded card backdrop: the accent at a low alpha, concentric radius.
+// Card backdrop. Glass: a neutral veil of the text color — the card holds
+// colorful content (gift art, gold, emoji) and an accent tint under it
+// turns muddy; the author's color stays on reply/quote blocks only.
+// Classic keeps the accent tint.
 function cardBg (o, { color = null, alpha = null } = {}) {
+  const neutral = !color && alpha == null && o.P.glass
   return (ctx, n) => {
     ctx.save()
-    ctx.globalAlpha = alpha == null ? (o.P.block.tint || CARD.tint) : alpha
-    ctx.drawImage(drawRoundRect(color || o.accent, Math.ceil(n.w), Math.ceil(n.h), o.s(o.P.rich.radius)), n.x, n.y)
+    ctx.globalAlpha = neutral
+      ? CARD.neutral[o.light ? 'light' : 'dark']
+      : alpha == null ? (o.P.block.tint || CARD.tint) : alpha
+    ctx.drawImage(drawRoundRect(color || (neutral ? o.textColor : o.accent), Math.ceil(n.w), Math.ceil(n.h), o.s(o.P.rich.radius)), n.x, n.y)
     ctx.restore()
   }
 }
