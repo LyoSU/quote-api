@@ -535,9 +535,6 @@ async function prepareText (text, entities, fontSize, emojiBrand, telegram) {
     }
   }
 
-  // Normalize Ukrainian і → Latin i (existing behavior)
-  text = text.replace(/і/g, 'i')
-
   // 1. Build per-character style data
   const styledChars = buildStyledChars(text, entities)
 
