@@ -187,8 +187,7 @@ async function drawWallpaper (canvas, pal, tileWidth) {
     ctx.drawImage(gradient, 0, 0)
     addGrain(canvas, pal.grain)
     ctx.globalAlpha = wall.alpha
-    ctx.fillStyle = ctx.createPattern(await getPatternTile(tileWidth, wall.ink), 'repeat')
-    ctx.fillRect(0, 0, w, h)
+    await fillPattern(ctx, w, h, tileWidth, wall.ink)
     ctx.globalAlpha = 1
     return
   }
@@ -201,8 +200,7 @@ async function drawWallpaper (canvas, pal, tileWidth) {
   // Doodles cut out of the gradient.
   const lines = createCanvas(w, h)
   const lctx = lines.getContext('2d')
-  lctx.fillStyle = lctx.createPattern(await getPatternTile(tileWidth, '#ffffff'), 'repeat')
-  lctx.fillRect(0, 0, w, h)
+  await fillPattern(lctx, w, h, tileWidth, '#ffffff')
   lctx.globalCompositeOperation = 'source-in'
   lctx.drawImage(gradient, 0, 0)
   ctx.globalAlpha = wall.alpha
@@ -238,24 +236,54 @@ function addGrain (canvas, amount) {
 }
 
 // Doodle tile: downscaled (never upscaled) from the 1440px source with
-// lanczos so lines stay crisp, then recolored to a flat tint
+// lanczos so lines stay crisp, then recolored to a flat tint. Wider tiles
+// are drawn scaled up instead (see fillPattern): an enlarged 5760px tile at
+// scale 20 was ~260 MiB of pixels per tint. The cache keeps insertion order
+// as LRU and is bounded by pixel bytes — the tint follows the background,
+// so keys are open-ended.
+const PATTERN_SRC_WIDTH = 1440
+const PATTERN_CACHE_BYTES = 64 * 1024 * 1024
 const patternTiles = new Map()
+let patternBytes = 0
 async function getPatternTile (tileWidth, color) {
   const key = `${tileWidth}${color}`
-  if (!patternTiles.has(key)) {
-    const buf = await sharp(path.join(__dirname, '..', 'assets', 'pattern_02.png'))
-      .resize({ width: tileWidth, kernel: 'lanczos3' })
-      .toBuffer()
-    const img = await loadImage(buf)
-    const tile = createCanvas(img.width, img.height)
-    const tctx = tile.getContext('2d')
-    tctx.drawImage(img, 0, 0)
-    tctx.globalCompositeOperation = 'source-in'
-    tctx.fillStyle = color
-    tctx.fillRect(0, 0, tile.width, tile.height)
+  let tile = patternTiles.get(key)
+  if (tile) {
+    patternTiles.delete(key)
     patternTiles.set(key, tile)
+    return tile
   }
-  return patternTiles.get(key)
+  const buf = await sharp(path.join(__dirname, '..', 'assets', 'pattern_02.png'))
+    .resize({ width: tileWidth, kernel: 'lanczos3', withoutEnlargement: true })
+    .toBuffer()
+  const img = await loadImage(buf)
+  tile = createCanvas(img.width, img.height)
+  const tctx = tile.getContext('2d')
+  tctx.drawImage(img, 0, 0)
+  tctx.globalCompositeOperation = 'source-in'
+  tctx.fillStyle = color
+  tctx.fillRect(0, 0, tile.width, tile.height)
+  if (!patternTiles.has(key)) {
+    patternTiles.set(key, tile)
+    patternBytes += tile.width * tile.height * 4
+  }
+  for (const [k, t] of patternTiles) {
+    if (patternBytes <= PATTERN_CACHE_BYTES || patternTiles.size <= 1) break
+    patternTiles.delete(k)
+    patternBytes -= t.width * t.height * 4
+  }
+  return tile
+}
+
+// Repeat the tint tile over w×h at `tileWidth` px per tile.
+async function fillPattern (ctx, w, h, tileWidth, color) {
+  const tile = await getPatternTile(Math.min(tileWidth, PATTERN_SRC_WIDTH), color)
+  const k = tileWidth / tile.width
+  ctx.save()
+  ctx.scale(k, k)
+  ctx.fillStyle = ctx.createPattern(tile, 'repeat')
+  ctx.fillRect(0, 0, w / k, h / k)
+  ctx.restore()
 }
 
 // Backdrop variants:
