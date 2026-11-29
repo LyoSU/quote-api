@@ -3,7 +3,7 @@ const http = require('http')
 const dns = require('dns')
 const net = require('net')
 
-const REQUEST_TIMEOUT_MS = 10_000
+const REQUEST_TIMEOUT_MS = 10000
 const MAX_RESPONSE_BYTES = 20 * 1024 * 1024
 const MAX_REDIRECTS = 5
 
@@ -86,7 +86,14 @@ function doRequest (url, filter, redirectCount) {
         if (redirectCount >= MAX_REDIRECTS) {
           return reject(new Error(`Too many redirects (${MAX_REDIRECTS}) for ${url}`))
         }
-        const redirectUrl = new URL(res.headers.location, url).href
+        // A malformed Location throws here, outside the Promise executor —
+        // uncaught, that would take the whole process down.
+        let redirectUrl
+        try {
+          redirectUrl = new URL(res.headers.location, url).href
+        } catch (err) {
+          return reject(new Error(`Invalid redirect location for ${url}`))
+        }
         return resolve(doRequest(redirectUrl, filter, redirectCount + 1))
       }
 
