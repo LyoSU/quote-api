@@ -140,6 +140,10 @@ function drawQuote (options) {
   const flushBottom = flushable && (textAbove || !hasCaption)
   const flushTop = flushable && !textAbove && !nameCanvas && !(isForward && forwardLabel) && !reply
 
+  const tailSize = avatar && P.tail ? s(P.tailSize) : 0
+  const tailTop = P.avatarAlign === 'top'
+
+  let root = null
   let mediaNode = null
   let mediaCover = false // set below: the media fills a wider bubble by cropping
   if (mediaCanvas) {
@@ -151,14 +155,21 @@ function drawQuote (options) {
       mediaHeight = mediaCanvas.height * (maxMediaSize / mediaCanvas.width)
     }
     const mr = s(P.minRadius) // inset corners: concentric radius bottoms out at the floor
-    const mediaRadius = mediaOnly || isSticker
-      ? s(P.radius * 0.6)
-      : {
-        tl: flushTop ? radii.tl : mr,
-        tr: flushTop ? radii.tr : mr,
-        br: flushBottom ? radii.br : mr,
-        bl: flushBottom ? radii.bl : mr
+    // The corner above the tail is square: the bubble is square there too,
+    // and a rounded media corner bares the tail under it.
+    const mediaRadius = (n) => {
+      const ro = mediaOnly || isSticker ? s(P.radius * 0.6) : null
+      if (isSticker || (mediaOnly && !tailSize)) return ro
+      const joint = mr
+      const r = {
+        tl: ro !== null ? ro : flushTop ? radii.tl : joint,
+        tr: ro !== null ? ro : flushTop ? radii.tr : joint,
+        br: ro !== null ? ro : flushBottom ? radii.br : joint,
+        bl: ro !== null ? ro : flushBottom ? radii.bl : joint
       }
+      if (tailSize && (mediaOnly || (tailTop ? flushTop : flushBottom))) r[tailTop ? 'tl' : 'bl'] = 0
+      return r
+    }
     mediaNode = leaf(mediaCanvas, {
       trim: false,
       bleed: !isRound,
@@ -179,9 +190,10 @@ function drawQuote (options) {
           // factor or hi-res photos end up with visually smaller corners.
           const src = mediaCover ? coverCrop(n.canvas, n.w / n.h) : n.canvas
           const k = src.width / n.w
-          const rSrc = typeof mediaRadius === 'number'
-            ? mediaRadius * k
-            : { tl: mediaRadius.tl * k, tr: mediaRadius.tr * k, br: mediaRadius.br * k, bl: mediaRadius.bl * k }
+          const r = mediaRadius(n)
+          const rSrc = typeof r === 'number'
+            ? r * k
+            : { tl: r.tl * k, tr: r.tr * k, br: r.br * k, bl: r.bl * k }
           ctx.drawImage(roundImage(src, rSrc), n.x, n.y, n.w, n.h)
         }
         // Video/GIF overlays are painted in destination space so their size
@@ -250,9 +262,6 @@ function drawQuote (options) {
     b: flushBottom ? 0 : s(sp.inset.y),
     l: s(sp.inset.x)
   }
-  const tailSize = avatar && P.tail ? s(P.tailSize) : 0
-
-  const tailTop = P.avatarAlign === 'top'
   const lightFill = background.textColor === '#000'
   const bubbleBg = (ctx, n) => {
     const one = background.colorOne
@@ -278,7 +287,6 @@ function drawQuote (options) {
     }
     : null
 
-  let root
   if (isSticker) {
     // Sticker: no bubble; an optional chip holds the reply. It is a small
     // glass bubble in the theme color (not a fixed dark overlay), so the
