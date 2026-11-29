@@ -475,7 +475,8 @@ module.exports = async function generate (parm) {
   const sourceMessages = !parm.rerendered && (!parm.type || parm.type === 'quote') ? structuredClone(parm.messages) : null
 
   const botToken = parm.botToken || process.env.BOT_TOKEN
-  const quoteGenerate = new QuoteGenerate(botToken)
+  // `loads`: set by the sharper re-render below (never from a request body).
+  const quoteGenerate = new QuoteGenerate(botToken, parm.loads)
   // Layout size before scaling: finite and bounded (the bot sends ≤ ~740 wide).
   const layoutWidth = clampDim(parm.width, 512, MAX_LAYOUT_WIDTH)
   const layoutHeight = clampDim(parm.height, 512, MAX_LAYOUT_HEIGHT)
@@ -642,10 +643,11 @@ module.exports = async function generate (parm) {
 
     // A short quote is narrower than the sticker even at `scale`: resampling
     // it up would blur text and emoji, so render it once more at the scale
-    // that lands on 512 directly. Avatars and custom emoji come from cache.
+    // that lands on 512 directly. Avatars and custom emoji come from cache,
+    // media and thumbnails from this request's first render.
     if (sourceMessages && k > STICKER.rerenderAbove && scale < STICKER.maxRenderScale) {
       const exact = Math.min(STICKER.maxRenderScale, Math.ceil(scale * k * 100) / 100)
-      return generate({ ...parm, messages: sourceMessages, scale: exact, rerendered: true })
+      return generate({ ...parm, messages: sourceMessages, scale: exact, rerendered: true, loads: quoteGenerate.loads })
     }
     const outW = Math.max(1, Math.min(side, Math.round(srcW * k)))
     const outH = Math.max(1, Math.min(side - downPadding, Math.round(srcH * k)))

@@ -4,6 +4,7 @@ const fs = require('fs')
 const path = require('path')
 const { registerFont, loadImage, createCanvas } = require('canvas')
 const { Telegram } = require('telegraf')
+const LRU = require('lru-cache')
 const loadImageFromUrl = require('../image-load-url')
 const redactToken = require('../redact-token')
 const emojiDb = require('../emoji-db')
@@ -56,6 +57,11 @@ async function loadFonts () {
   console.log('Fonts loaded')
 }
 
+// file_id → download URL. A getFile link stays valid for at least an hour;
+// a few minutes spare repeated quotes of one file the Bot API round trip.
+// Keyed by token (a file_id belongs to its bot); failures are not kept.
+const fileLinkCache = new LRU({ max: 5000, maxAge: 1000 * 60 * 5 })
+
 // Started early, awaited later: no unhandled rejection if a render bails out
 // before the await. The await still sees the error.
 function early (promise) {
@@ -63,8 +69,15 @@ function early (promise) {
   return promise
 }
 
+// String file_id / URL of a media reference, null when there is none.
+function fileKey (ref) {
+  const id = ref && typeof ref === 'object' ? ref.file_id : ref
+  return typeof id === 'string' && id ? id : null
+}
+
 class QuoteGenerate {
-  constructor (botToken) {
+  // `loads`: downloads shared with an earlier render of the same request.
+  constructor (botToken, loads) {
     // Self-hosted Bot API server (getFile + file downloads served cloud-style).
     // Without the env the behavior is unchanged (Telegram cloud).
     // No token → no client: url media/avatars still render, file_id ones and
@@ -79,23 +92,48 @@ class QuoteGenerate {
       this.telegram.getFileLink = (fileId) => {
         const id = fileId && typeof fileId === 'object' ? fileId.file_id : fileId
         if (typeof id !== 'string' || !id) return Promise.reject(new Error('Invalid file_id'))
+        const key = botToken + ':' + id
+        const cached = fileLinkCache.get(key)
+        if (cached) return cached
         // getFile's network errors quote the …/bot<token>/getFile URL.
-        return Telegram.prototype.getFileLink.call(this.telegram, id).catch((err) => {
+        const link = Telegram.prototype.getFileLink.call(this.telegram, id).catch((err) => {
+          if (fileLinkCache.peek(key) === link) fileLinkCache.del(key)
           if (err && err.message) err.message = redactToken(err.message)
           if (err && err.stack) err.stack = redactToken(err.stack)
           throw err
         })
+        fileLinkCache.set(key, link)
+        return link
       }
     }
     // Set when a requested media/avatar failed to load: the render is still
     // returned, but must not be cached as the real thing.
     this.degraded = false
+    // Media and thumbnail downloads of this request, by file: a sticker
+    // rendered again at a sharper scale (methods/generate.js) reuses them,
+    // failures included — those are this request's only.
+    this.loads = loads instanceof Map ? loads : new Map()
+    // The image doesn't depend on the slot size, only on the file and crop.
+    this.download = (media, size, type, crop, telegram) => {
+      const id = fileKey(media)
+      if (!id) return downloadMediaImage(media, size, type, crop, telegram)
+      return this.load(`media:${type}:${crop ? 1 : 0}:${id}`, () => downloadMediaImage(media, size, type, crop, telegram))
+    }
+  }
+
+  load (key, start) {
+    if (!this.loads.has(key)) this.loads.set(key, start())
+    return this.loads.get(key)
   }
 
   // Thumbnail image by file_id (via getFile) or by URL.
-  async loadThumb (ref, isUrl) {
-    const fileUrl = isUrl ? ref : await this.telegram.getFileLink(ref)
-    return loadImage(await loadImageFromUrl(fileUrl))
+  loadThumb (ref, isUrl) {
+    const get = async () => {
+      const fileUrl = isUrl ? ref : await this.telegram.getFileLink(ref)
+      return loadImage(await loadImageFromUrl(fileUrl))
+    }
+    const id = fileKey(ref)
+    return id ? this.load(`thumb:${isUrl ? 'url' : 'id'}:${id}`, get) : get()
   }
 
   async generate (backgroundColorOne, backgroundColorTwo, message, width, height, scale, emojiBrand) {
@@ -165,7 +203,7 @@ class QuoteGenerate {
       // Several photos/videos sent together: one mosaic canvas (see album.js).
       maxMediaSize = outerWidth * 2 / 3
       albumP = early(drawAlbum(message.album.slice(0, MAX_ITEMS), {
-        maxWidth: maxMediaSize, scale, style, telegram: this.telegram, download: downloadMediaImage, spoiler: !!message.hasMediaSpoiler
+        maxWidth: maxMediaSize, scale, style, telegram: this.telegram, download: this.download, spoiler: !!message.hasMediaSpoiler
       }))
     } else if (message.media) {
       const type = message.media.url ? 'url' : 'id'
@@ -179,7 +217,7 @@ class QuoteGenerate {
           media = null
         }
       }
-      mediaP = early(downloadMediaImage(media, maxMediaSize, type, !!message.mediaCrop, this.telegram))
+      mediaP = early(this.download(media, maxMediaSize, type, !!message.mediaCrop, this.telegram))
     }
 
     const avatarP = message.avatar && message.from ? early(drawAvatar(message.from, this.telegram)) : null
