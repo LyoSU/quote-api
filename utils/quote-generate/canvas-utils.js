@@ -98,7 +98,7 @@ function paintGlass (ctx, w, h, r, tailSize, lw, tailTop, light = false) {
 }
 
 function drawRoundRect (color, w, h, r, tailSize = 0, glassLw = 0, tailTop = false) {
-  const extraLeft = tailSize > 0 ? Math.ceil(tailSize * 0.8) : 0
+  const extraLeft = tailSize > 0 ? Math.ceil(tailSize) : 0 // bubblePath reaches -tailSize
   const canvas = createCanvas(w + extraLeft, h)
   const ctx = canvas.getContext('2d')
   ctx.translate(extraLeft, 0)
@@ -111,7 +111,7 @@ function drawRoundRect (color, w, h, r, tailSize = 0, glassLw = 0, tailTop = fal
 }
 
 function drawGradientRoundRect (colorOne, colorTwo, w, h, r, tailSize = 0, glassLw = 0, tailTop = false) {
-  const extraLeft = tailSize > 0 ? Math.ceil(tailSize * 0.8) : 0
+  const extraLeft = tailSize > 0 ? Math.ceil(tailSize) : 0 // bubblePath reaches -tailSize
   const canvas = createCanvas(w + extraLeft, h)
   const ctx = canvas.getContext('2d')
   ctx.translate(extraLeft, 0)
