@@ -15,7 +15,8 @@ const app = new Koa()
 // behind Cloudflare (X-Forwarded-For's last hop there is a Cloudflare edge,
 // not the client). Only the last value is used, so a client-sent header can't
 // override what the proxy set — as long as the port isn't reachable directly.
-if (process.env.TRUST_PROXY) {
+// Explicit switch: TRUST_PROXY=0 / false must leave proxy headers ignored.
+if (/^(1|true|yes|on)$/i.test(process.env.TRUST_PROXY || '')) {
   app.proxy = true
   app.maxIpsCount = 1
   if (process.env.PROXY_IP_HEADER) app.proxyIpHeader = process.env.PROXY_IP_HEADER
