@@ -75,10 +75,10 @@ function maxTextHeight (fontSize, lines) {
 }
 
 // Entity-aware text (emoji, custom emoji, bold…) — never throws, null when empty.
-async function text (str, entities, size, color, maxW, lines, o) {
+async function text (str, entities, size, color, maxW, lines, o, align) {
   if (!str) return null
   try {
-    const c = await drawMultilineText(String(str), entities || [], size, color, 0, size, maxW, maxTextHeight(size, lines), o.emojiBrand, o.telegram)
+    const c = await drawMultilineText(String(str), entities || [], size, color, 0, size, maxW, maxTextHeight(size, lines), o.emojiBrand, o.telegram, align)
     return c.width > 1 ? c : null
   } catch (err) {
     console.warn('cards: text render failed:', err.message)
@@ -400,12 +400,14 @@ async function drawGiveaway (g, o) {
   const { s, P, textColor } = o
   const innerW = o.maxW - 2 * s(P.space.stack)
   const icon = await text(g.kind === 'winners' ? '🏆' : '🎁', [], s(CARD.icon), textColor, s(200), 1, o)
-  const title = await text(g.title, bold(g.title), s(CARD.small), textColor, innerW, 2, o)
-  const prize = await text(g.prize, [], s(CARD.small), textColor, innerW, 3, o)
-  const winners = await text(g.winners, [], s(P.fonts.micro), textColor, innerW, 2, o)
+  // A centered column: every line centers on the card axis, not just each
+  // block (a wrapped left-aligned block under a centered title reads as steps).
+  const title = await text(g.title, bold(g.title), s(CARD.small), textColor, innerW, 2, o, 'center')
+  const prize = await text(g.prize, [], s(CARD.small), textColor, innerW, 3, o, 'center')
+  const winners = await text(g.winners, [], s(P.fonts.micro), textColor, innerW, 2, o, 'center')
   const metas = []
   for (const line of (Array.isArray(g.meta) ? g.meta : []).slice(0, 3)) {
-    const c = await text(line, [], s(P.fonts.micro), textColor, innerW, 2, o)
+    const c = await text(line, [], s(P.fonts.micro), textColor, innerW, 2, o, 'center')
     if (c) metas.push(c)
   }
 

@@ -28,8 +28,9 @@ const SPOILER_ALPHA = 0.15
 /**
  * Render laid-out text to a canvas. Segment x positions are already in
  * visual (bidi) order; an RTL paragraph's lines are right-aligned.
+ * `align: 'center'` centers every line in the block (cards' centered column).
  */
-function renderText (layout, prepared, fontColor) {
+function renderText (layout, prepared, fontColor, align = 'start') {
   const { lines, width, height } = layout
   const { segments, fontSize, emojiSize } = prepared
 
@@ -62,7 +63,9 @@ function renderText (layout, prepared, fontColor) {
     const rtl = line.direction === 'rtl'
     // RTL: the line ends at the right edge; a truncation ellipsis sits at its
     // reading end — left of the text.
-    const offsetX = rtl ? width - (line.contentWidth || 0) : 0
+    const offsetX = align === 'center'
+      ? (width - (line.contentWidth || 0)) / 2
+      : rtl ? width - (line.contentWidth || 0) : 0
 
     for (const layoutSeg of line.segments) {
       const seg = segments[layoutSeg.index]
@@ -130,7 +133,7 @@ function renderText (layout, prepared, fontColor) {
       const ellipsis = '…'
       setFill(fontColor)
       const eWidth = line.ellipsisWidth || ctx.measureText(ellipsis).width
-      const ellipsisX = rtl ? offsetX - eWidth : (line.contentWidth || 0)
+      const ellipsisX = rtl ? offsetX - eWidth : offsetX + (line.contentWidth || 0)
       ctx.fillText(ellipsis, Math.max(0, ellipsisX), line.y)
     }
   }
