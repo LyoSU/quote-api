@@ -264,9 +264,11 @@ async function drawRich (rich, o) {
     const b = P.block
     const padIcon = s(b.padRIcon)
     const padSide = s(b.padL)
+    // Laid out LTR (icon room on the right); mirror() flips the whole tree
+    // for RTL, which puts that room on the left, under the icon.
     return box({
       gap: s(b.gap),
-      pad: { t: s(b.padY), r: rtl ? padSide : padIcon, b: s(b.padY), l: rtl ? padIcon : padSide },
+      pad: { t: s(b.padY), r: padIcon, b: s(b.padY), l: padSide },
       bg: (ctx, n) => {
         const barX = rtl ? n.x + n.w - s(b.bar) : n.x
         const iconX = rtl ? n.x + s(b.iconInset) : n.x + n.w - s(b.icon) - s(b.iconInset)
