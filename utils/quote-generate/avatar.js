@@ -112,13 +112,13 @@ async function resolveAvatarImage (user, telegram) {
     try {
       let userPhoto, userPhotoUrl
 
-      if (user.photo && user.photo.big_file_id) {
+      if (telegram && user.photo && user.photo.big_file_id) {
         userPhotoUrl = await telegram.getFileLink(user.photo.big_file_id).catch(() => {})
       }
 
       if (!userPhotoUrl) {
         // Synthetic ids (hidden senders) are made up — never ask Telegram about them.
-        const getChat = user.id != null && !user.synthetic
+        const getChat = telegram && user.id != null && !user.synthetic
           ? await telegram.getChat(user.id).catch(() => {})
           : null
 

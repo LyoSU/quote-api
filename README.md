@@ -40,7 +40,8 @@ npm install
 ## Running
 
 ```bash
-# Using environment variables
+# Using environment variables (BOT_TOKEN is optional: only file_id media/avatars
+# and custom emoji need it)
 export BOT_TOKEN=your_telegram_bot_token
 npm start
 
@@ -62,7 +63,7 @@ Content-Type: `application/json`
 
 | Field               | Type     | Required | Description                                                                                                    |
 | ------------------- | -------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `botToken`          | string   | No       | Telegram bot token (if not provided, uses `process.env.BOT_TOKEN`).                                             |
+| `botToken`          | string   | No       | Telegram bot token (if not provided, uses `process.env.BOT_TOKEN`). Only needed for `file_id` media/avatars and custom emoji; without it those fall back (initials avatar, no media, standard emoji). |
 | `type`              | string   | No       | Final content format:                                                                                           |
 |                     |          |          | - `quote` (framed quote)                                                                                        |
 |                     |          |          | - `image` (background + eternal image)                                                                          |

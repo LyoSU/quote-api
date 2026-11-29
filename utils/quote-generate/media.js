@@ -54,7 +54,7 @@ async function downloadMediaImage (media, mediaSize, type, crop, telegram) {
 
   try {
     let mediaUrl
-    if (type === 'id') mediaUrl = await telegram.getFileLink(media).catch(console.error)
+    if (type === 'id') mediaUrl = telegram && await telegram.getFileLink(media).catch(console.error)
     else mediaUrl = media
 
     if (!mediaUrl) {

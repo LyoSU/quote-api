@@ -59,7 +59,11 @@ class QuoteGenerate {
   constructor (botToken) {
     // Self-hosted Bot API server (getFile + file downloads served cloud-style).
     // Without the env the behavior is unchanged (Telegram cloud).
-    this.telegram = new Telegram(botToken, process.env.BOT_API_ROOT ? { apiRoot: process.env.BOT_API_ROOT } : undefined)
+    // No token → no client: url media/avatars still render, file_id ones and
+    // custom emoji degrade (initials, no media, fallback emoji).
+    this.telegram = botToken
+      ? new Telegram(botToken, process.env.BOT_API_ROOT ? { apiRoot: process.env.BOT_API_ROOT } : undefined)
+      : null
   }
 
   async generate (backgroundColorOne, backgroundColorTwo, message, width, height, scale, emojiBrand) {
@@ -400,7 +404,7 @@ class QuoteGenerate {
           // Thumbnail of the replied media (photo/video/sticker…), like the
           // modern Telegram reply preview. Best-effort — silently skipped.
           const replyMedia = message.replyMessage.media
-          if (replyMedia && replyMedia.fileId) {
+          if (replyMedia && replyMedia.fileId && this.telegram) {
             try {
               const fileUrl = await this.telegram.getFileLink(replyMedia.fileId)
               const buffer = await loadImageFromUrl(fileUrl)
@@ -431,11 +435,10 @@ class QuoteGenerate {
     } else if (message.audio) {
       let audioThumb = null
       const thumbId = message.audio.thumb && (message.audio.thumb.file_id || message.audio.thumb)
-      if (thumbId) {
+      const isUrl = typeof thumbId === 'string' && thumbId.startsWith('http')
+      if (thumbId && (isUrl || this.telegram)) {
         try {
-          const fileUrl = typeof thumbId === 'string' && thumbId.startsWith('http')
-            ? thumbId
-            : await this.telegram.getFileLink(thumbId)
+          const fileUrl = isUrl ? thumbId : await this.telegram.getFileLink(thumbId)
           audioThumb = await loadImage(await loadImageFromUrl(fileUrl))
         } catch (error) {
           console.warn('Failed to load audio thumb:', error.message)
