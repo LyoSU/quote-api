@@ -216,8 +216,14 @@ class QuoteGenerate {
       const found = raw ? emojiDb.searchFromText({ input: raw, fixCodePoints: true }) : []
       if (found.length >= 1 && found.length <= 3 && found.map((e) => e.emoji).join('') === raw.replace(/\s+/g, '')) {
         try {
+          // Entities shift with the trimmed leading whitespace: custom emoji
+          // art and spoilers survive the big rendering.
+          const lead = String(message.text).length - String(message.text).trimStart().length
+          const entities = (Array.isArray(message.entities) ? message.entities : [])
+            .map((e) => ({ ...e, offset: e.offset - lead }))
+            .filter((e) => e.offset >= 0 && e.offset + e.length <= raw.length)
           bigEmoji = await drawMultilineText(
-            raw, [], fontSize * 4, textColor,
+            raw, entities, fontSize * 4, textColor,
             0, fontSize * 4, width, fontSize * 5, emojiBrand, this.telegram
           )
         } catch (error) {
