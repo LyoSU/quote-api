@@ -64,6 +64,16 @@ class QuoteGenerate {
     this.telegram = botToken
       ? new Telegram(botToken, process.env.BOT_API_ROOT ? { apiRoot: process.env.BOT_API_ROOT } : undefined)
       : null
+    if (this.telegram) {
+      // Telegraf 3 takes any object with file_path as already resolved and
+      // splices that path into the download URL. Request media objects are
+      // caller-controlled — resolve only a string file_id through getFile.
+      this.telegram.getFileLink = (fileId) => {
+        const id = fileId && typeof fileId === 'object' ? fileId.file_id : fileId
+        if (typeof id !== 'string' || !id) return Promise.reject(new Error('Invalid file_id'))
+        return Telegram.prototype.getFileLink.call(this.telegram, id)
+      }
+    }
   }
 
   async generate (backgroundColorOne, backgroundColorTwo, message, width, height, scale, emojiBrand) {
