@@ -406,14 +406,15 @@ function headerReserve (P, scale, ...canvases) {
   return canvases.filter(Boolean).reduce((sum, c) => sum + c.width + P.space.inline * scale, 0)
 }
 
-// Lit material: the pane is a touch brighter where the light enters (top)
-// and settles to the base color by mid-height — a flat fill reads as paper.
-// Light fills shade the bottom instead (white can't get brighter).
+// Lit material: a dark pane is a touch brighter where the light enters
+// (top) and settles to the base color by mid-height — a flat fill reads as
+// paper. Light fills stay flat: shading white toward the bottom reads as dirt.
 function paintSheen (rect, h, light) {
+  if (light) return
   const ctx = rect.getContext('2d')
-  const g = light ? ctx.createLinearGradient(0, h * 0.4, 0, h) : ctx.createLinearGradient(0, 0, 0, h * 0.6)
-  g.addColorStop(0, light ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0.05)')
-  g.addColorStop(1, light ? 'rgba(0, 0, 0, 0.025)' : 'rgba(255, 255, 255, 0)')
+  const g = ctx.createLinearGradient(0, 0, 0, h * 0.6)
+  g.addColorStop(0, 'rgba(255, 255, 255, 0.05)')
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)')
   ctx.save()
   ctx.globalCompositeOperation = 'source-atop'
   ctx.fillStyle = g
