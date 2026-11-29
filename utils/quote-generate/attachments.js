@@ -233,14 +233,21 @@ function syntheticWaveform (duration, n) {
   return out
 }
 
+// Row metadata (size, duration): the theme's tertiary label color when the
+// caller resolved one (color.js labelColors), else the text color at the
+// legacy meta alpha.
+function metaLabel (text, size, textColor, metaColor) {
+  return metaColor ? drawLabel(text, size, metaColor) : drawLabel(text, size, textColor, { alpha: ROW.metaAlpha })
+}
+
 /**
  * Voice message row: [accent play disc] [rounded waveform bars] [duration].
  * `maxWidth` caps the full row (device px); bars resample to fit.
  */
-function drawVoiceRow (waveform, duration, accent, textColor, scale, maxWidth) {
+function drawVoiceRow (waveform, duration, accent, textColor, scale, maxWidth, metaColor) {
   const s = (v) => v * scale
   const d = s(ROW.disc)
-  const durLabel = drawLabel(formatDuration(duration), s(ROW.meta), textColor, { alpha: ROW.metaAlpha })
+  const durLabel = metaLabel(formatDuration(duration), s(ROW.meta), textColor, metaColor)
 
   const pitch = s(ROW.bar) + s(ROW.barGap)
   const barsAvail = Math.max(pitch * 8, (maxWidth || s(220)) - d - s(ROW.gap) * 2 - durLabel.width)
@@ -280,7 +287,7 @@ function drawVoiceRow (waveform, duration, accent, textColor, scale, maxWidth) {
 /**
  * Document row: [accent file disc] [file name / size · EXT].
  */
-function drawDocumentRow (doc, accent, textColor, scale, maxWidth) {
+function drawDocumentRow (doc, accent, textColor, scale, maxWidth, metaColor) {
   const s = (v) => v * scale
   const d = s(ROW.disc)
   const name = String(doc.file_name || 'File')
@@ -290,7 +297,7 @@ function drawDocumentRow (doc, accent, textColor, scale, maxWidth) {
 
   const textMax = maxWidth ? maxWidth - d - s(ROW.gap) : 0
   const title = drawLabel(fitLabel(name, s(ROW.title), true, textMax, 'middle'), s(ROW.title), textColor, { bold: true })
-  const meta = metaText ? drawLabel(metaText, s(ROW.meta), textColor, { alpha: ROW.metaAlpha }) : null
+  const meta = metaText ? metaLabel(metaText, s(ROW.meta), textColor, metaColor) : null
   return assembleRow(drawFileDisc(d, accent), title, meta, scale, maxWidth)
 }
 
@@ -298,7 +305,7 @@ function drawDocumentRow (doc, accent, textColor, scale, maxWidth) {
  * Audio row: [cover or accent note disc] [title / performer · duration].
  * `thumb` is an optional Image/Canvas (already loaded).
  */
-function drawAudioRow (audio, accent, textColor, scale, maxWidth, thumb) {
+function drawAudioRow (audio, accent, textColor, scale, maxWidth, thumb, metaColor) {
   const s = (v) => v * scale
   const d = s(ROW.disc)
 
@@ -328,7 +335,7 @@ function drawAudioRow (audio, accent, textColor, scale, maxWidth, thumb) {
   const textMax = maxWidth ? maxWidth - d - s(ROW.gap) : 0
   const audioTitle = fitLabel(String(audio.title || 'Audio'), s(ROW.title), true, textMax, 'end')
   const title = drawLabel(audioTitle, s(ROW.title), textColor, { bold: true })
-  const meta = metaText ? drawLabel(metaText, s(ROW.meta), textColor, { alpha: ROW.metaAlpha }) : null
+  const meta = metaText ? metaLabel(metaText, s(ROW.meta), textColor, metaColor) : null
   return assembleRow(lead, title, meta, scale, maxWidth)
 }
 

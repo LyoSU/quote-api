@@ -82,8 +82,16 @@ const glass = {
   minCaption: 260, // a caption never wraps narrower than this, however slim the media
   // `pre` code block: monospace on a faint tint of the text color.
   code: { padX: 12, padY: 10, fill: 0.07, radius: BLOCK_RADIUS },
-  microAlpha: 0.65, // muted secondary text (row meta, member tag)
-  replyTextAlpha: 0.78, // reply preview text: context, one step behind the message it frames
+  microAlpha: 0.65, // muted rich-text runs (footers, captions, credits) and done checklist tasks
+  // Text levels, as the share of the text color over the bubble (color.js
+  // labelColors mixes them solid). label = the message itself; secondary =
+  // context it frames (reply text, forward line, via, topic, story source);
+  // tertiary = metadata (sizes, durations, dates, counts, member tag).
+  labels: {
+    dark: { secondary: 0.78, tertiary: 0.6 },
+    light: { secondary: 0.74, tertiary: 0.56 }
+  },
+  accentMeta: false, // classic: forward line and via in the sender's accent, bold forward
   // Accent block — the modern-Telegram rounded tinted block used for both
   // the reply preview and the partial-quote body: solid bar on the left,
   // accent tint behind, optional ❝ in the corner.
@@ -178,7 +186,12 @@ const classic = {
   shadow: null,
   shadowLight: null,
   nameGradient: false,
-  replyTextAlpha: 1,
+  // Legacy levels: reply text at full strength, metadata at the old 0.65.
+  labels: {
+    dark: { secondary: 1, tertiary: 0.65 },
+    light: { secondary: 1, tertiary: 0.65 }
+  },
+  accentMeta: true,
   replyStyle: 'line',
   rich: { ...RICH, radius: 4 } // flat look: containers stay near-square, like the line reply
 }

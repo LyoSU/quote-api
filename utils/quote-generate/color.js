@@ -207,6 +207,17 @@ function ensureContrast (fg, backgrounds, min = 3) {
   return best
 }
 
+// The three text levels of a theme as SOLID colors: the text color settled
+// toward the bubble by the style's alpha for that level (styles.js
+// `labels`). Solid, not globalAlpha, so emoji in a run keep full strength.
+function labelColors (style, textColor, bubble) {
+  const levels = style.labels[textColor === '#000' ? 'light' : 'dark']
+  const a = hexToRgb(normalizeColor(textColor))
+  const b = hexToRgb(normalizeColor(bubble))
+  const mix = (alpha) => alpha >= 1 ? textColor : rgbToHex(a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))))
+  return { label: textColor, secondary: mix(levels.secondary), tertiary: mix(levels.tertiary) }
+}
+
 module.exports = {
-  ColorContrast, hexToRgb, rgbToHex, normalizeColor, colorLuminance, lightOrDark, parseBackgroundColor, hexToHsl, hslToHex, relativeLuminance, contrastRatio, ensureContrast
+  ColorContrast, hexToRgb, rgbToHex, normalizeColor, colorLuminance, lightOrDark, parseBackgroundColor, hexToHsl, hslToHex, relativeLuminance, contrastRatio, ensureContrast, labelColors
 }

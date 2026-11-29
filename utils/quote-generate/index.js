@@ -19,17 +19,7 @@ const { drawLabel } = require('./canvas-utils')
 const { fontMetrics, loadCustomEmojiImage } = require('./text-prepare')
 const { resolveAccent, peerColorIndex } = require('./accent-colors')
 const { loadIcons, drawVoiceRow, drawDocumentRow, drawAudioRow, formatDuration } = require('./attachments')
-const { lightOrDark, colorLuminance, ensureContrast, hexToRgb, rgbToHex, normalizeColor } = require('./color')
-
-// Secondary label: the text color settled toward the bubble by `alpha`, as a
-// solid color — emoji in the run stay at full strength (a globalAlpha would
-// wash them out). alpha 1 = the text color itself.
-function secondaryColor (text, bubble, alpha = 1) {
-  if (alpha >= 1) return text
-  const a = hexToRgb(normalizeColor(text))
-  const b = hexToRgb(normalizeColor(bubble))
-  return rgbToHex(a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))))
-}
+const { lightOrDark, colorLuminance, ensureContrast, labelColors } = require('./color')
 const { NAME_COLORS_LIGHT, NAME_COLORS_DARK } = require('./constants')
 const { getStyle } = require('./styles')
 const { drawCard, drawTopicLine, drawStoryRing } = require('./cards')
@@ -180,15 +170,16 @@ class QuoteGenerate {
     // the eye lands on the content first.
     const nameSize = style.fonts.name * scale
     const themeText = backStyle === 'light' ? '#000' : '#fff'
+    const labels = labelColors(style, themeText, backgroundColorOne)
 
     // What shares the header row with the name is rendered first: the name is
     // laid out into the width that is left, so it only ever ends with "…"
     // when the bubble is already as wide as it can get.
     const viaBotCanvas = message.viaBot
-      ? drawLabel(`via @${String(message.viaBot).replace(/^@/, '')}`, style.fonts.micro * scale, nameColor, { alpha: 0.8 })
+      ? drawLabel(`via @${String(message.viaBot).replace(/^@/, '')}`, style.fonts.micro * scale, style.accentMeta ? nameColor : labels.secondary, style.accentMeta ? { alpha: 0.8 } : {})
       : null
     const tagCanvas = message.senderTag
-      ? drawTag(String(message.senderTag), message.senderTagRole || 'member', style, (v) => v * scale, themeText)
+      ? drawTag(String(message.senderTag), message.senderTagRole || 'member', style, (v) => v * scale, themeText, labels.tertiary)
       : null
     const nameWidth = Math.max(40 * scale, width - headerReserve(style, scale, viaBotCanvas, tagCanvas))
 
@@ -201,7 +192,7 @@ class QuoteGenerate {
     const statusP = message.from && message.from.emoji_status
       ? loadCustomEmojiImage(String(message.from.emoji_status), this.telegram).catch(() => null)
       : null
-    const cardP = early(drawCard(message, { scale, style, accent: nameColor, textColor, width, telegram: this.telegram, emojiBrand }))
+    const cardP = early(drawCard(message, { scale, style, accent: nameColor, textColor, labels, width, telegram: this.telegram, emojiBrand }))
 
     // Media caps at ⅔ of the quote width (like Telegram photos). The caption
     // wraps to the media, never the other way round.
@@ -495,7 +486,7 @@ class QuoteGenerate {
         const replyTextCanvas = replyText
           ? await drawMultilineText(
             replyText, message.replyMessage.entities || [],
-            replyTextFontSize, secondaryColor(textColor, backgroundColorOne, style.replyTextAlpha),
+            replyTextFontSize, labels.secondary,
             0, replyTextFontSize, replyWidth, replyTextFontSize, emojiBrand, this.telegram
           )
           : null
@@ -537,10 +528,10 @@ class QuoteGenerate {
     if (message.voice && typeof message.voice === 'object') {
       attachment = drawVoiceRow(
         message.voice.waveform, message.voice.duration,
-        nameColor, textColor, scale, attachMaxW
+        nameColor, textColor, scale, attachMaxW, labels.tertiary
       )
     } else if (message.document) {
-      attachment = drawDocumentRow(message.document, nameColor, textColor, scale, attachMaxW)
+      attachment = drawDocumentRow(message.document, nameColor, textColor, scale, attachMaxW, labels.tertiary)
     } else if (message.audio) {
       let audioThumb = null
       if (audioThumbP) {
@@ -550,7 +541,7 @@ class QuoteGenerate {
           console.warn('Failed to load audio thumb:', error.message)
         }
       }
-      attachment = drawAudioRow(message.audio, nameColor, textColor, scale, attachMaxW, audioThumb)
+      attachment = drawAudioRow(message.audio, nameColor, textColor, scale, attachMaxW, audioThumb, labels.tertiary)
     }
     if (!attachment && card) attachment = card.canvas
 
@@ -589,7 +580,7 @@ class QuoteGenerate {
       tag: tagCanvas,
       maxWidth: width,
       viaBot: viaBotCanvas,
-      topic: nameCanvas ? await drawTopicLine(message.topic, { scale, style, textColor, accent: nameColor, telegram: this.telegram, emojiBrand }) : null,
+      topic: nameCanvas ? await drawTopicLine(message.topic, { scale, style, textColor, labels, accent: nameColor, telegram: this.telegram, emojiBrand }) : null,
       groupPos: message.groupPos || 'single',
       isQuote: !!message.isQuote,
       captionAbove: !!message.captionAboveMedia,

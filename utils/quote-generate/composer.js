@@ -389,10 +389,10 @@ function drawQuote (options) {
 // text) or plain muted text (member / unknown). The pill wraps the label's
 // visible band (cap line → baseline) with the token padding, so it is an
 // optical box like everything else.
-function drawTag (text, role, P, s, textColor) {
+function drawTag (text, role, P, s, textColor, mutedColor) {
   const size = s(P.fonts.micro)
   const colors = P.tag.colors[role]
-  if (!colors) return drawLabel(text, size, textColor, { alpha: P.microAlpha })
+  if (!colors) return mutedColor ? drawLabel(text, size, mutedColor) : drawLabel(text, size, textColor, { alpha: P.microAlpha })
   const color = textColor === '#000' ? colors.light : colors.dark
   const label = drawLabel(text, size, color)
   const o = label.optical

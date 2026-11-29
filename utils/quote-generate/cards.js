@@ -222,14 +222,14 @@ async function drawChecklist (c, o) {
 
   const more = tasks.length - shown.length
   if (more > 0) {
-    const label = drawLabel(`+${more}`, s(CARD.small), textColor, { alpha: P.microAlpha })
+    const label = drawLabel(`+${more}`, s(CARD.small), o.tertiary)
     const row = box({ pad: { l: gutter }, children: [leaf(label, { role: 'text' })] })
     row.mt = s(CARD.taskGap)
     children.push(row)
   }
 
   if (c.footer) {
-    const footer = leaf(drawLabel(String(c.footer), s(P.fonts.micro), textColor, { alpha: P.microAlpha }), { role: 'text' })
+    const footer = leaf(drawLabel(String(c.footer), s(P.fonts.micro), o.tertiary), { role: 'text' })
     footer.mt = s(P.space.stack)
     children.push(footer)
   }
@@ -407,7 +407,7 @@ async function drawGiveaway (g, o) {
   const winners = await text(g.winners, [], s(P.fonts.micro), textColor, innerW, 2, o, 'center')
   const metas = []
   for (const line of (Array.isArray(g.meta) ? g.meta : []).slice(0, 3)) {
-    const c = await text(line, [], s(P.fonts.micro), textColor, innerW, 2, o, 'center')
+    const c = await text(line, [], s(P.fonts.micro), o.tertiary, innerW, 2, o, 'center')
     if (c) metas.push(c)
   }
 
@@ -421,7 +421,7 @@ async function drawGiveaway (g, o) {
   push(title && leaf(title, { role: 'text' }), s(P.space.inline))
   push(prize && leaf(prize, { role: 'text' }), s(CARD.taskGap))
   push(winners && leaf(winners, { role: 'text' }), s(P.space.inline))
-  metas.forEach((m, i) => push(leaf(m, { role: 'text', paint: paintWith({ alpha: P.microAlpha }) }), s(i === 0 ? P.space.inline : CARD.taskGap / 2)))
+  metas.forEach((m, i) => push(leaf(m, { role: 'text' }), s(i === 0 ? P.space.inline : CARD.taskGap / 2)))
   if (!children.length) return null
 
   return renderTree(box({
@@ -477,11 +477,11 @@ async function drawStoryRow (st, o) {
   const { s, P, textColor } = o
   const disc = drawStoryRing(s(CARD.storyDisc), o.accent, o.scale)
   const title = drawLabel(String(st.label || 'Story'), s(18), textColor, { bold: true })
-  const meta = st.chatName ? await text(st.chatName, [], s(P.fonts.micro), textColor, o.maxW - disc.width - s(12), 1, o) : null
+  const meta = st.chatName ? await text(st.chatName, [], s(P.fonts.micro), o.secondary, o.maxW - disc.width - s(12), 1, o) : null
   const texts = box({
     dir: 'col',
     gap: s(8),
-    children: [leaf(title, { role: 'text' }), meta ? leaf(meta, { role: 'text', paint: paintWith({ alpha: P.microAlpha }) }) : null]
+    children: [leaf(title, { role: 'text' }), meta ? leaf(meta, { role: 'text' }) : null]
   })
   return renderTree(box({ dir: 'row', align: 'center', gap: s(12), children: [leaf(disc), texts] }), o.scale)
 }
@@ -514,6 +514,9 @@ async function drawCard (message, opts) {
     P,
     scale,
     light: opts.textColor === '#000',
+    // Text levels (color.js labelColors); index.js always passes them.
+    secondary: opts.labels ? opts.labels.secondary : opts.textColor,
+    tertiary: opts.labels ? opts.labels.tertiary : opts.textColor,
     accent: opts.accent || '#4c9ce2',
     textW: Math.max(s(160), (opts.width || s(512)) * 0.8),
     maxW: Math.max(s(160), (opts.width || s(512)) * 2 / 3)
@@ -563,7 +566,8 @@ async function drawTopicLine (topic, opts) {
   }
   const iconSide = emoji ? s(18) : s(10)
   const maxW = s(P.maxHeader) - iconSide - gap
-  const label = await text(topic.name, [], size, opts.textColor, maxW, 1, { ...opts })
+  const muted = opts.labels ? opts.labels.secondary : null
+  const label = await text(topic.name, [], size, muted || opts.textColor, maxW, 1, { ...opts })
   if (!label) return null
 
   const lo = label.optical || { t: 0, b: 0 }
@@ -586,7 +590,7 @@ async function drawTopicLine (topic, opts) {
     ctx.arc(iconSide / 2, cy, iconSide / 2, 0, Math.PI * 2)
     ctx.fill()
   }
-  ctx.globalAlpha = P.microAlpha
+  if (!muted) ctx.globalAlpha = P.microAlpha
   ctx.drawImage(label, iconSide + gap, extra)
   return setOptical(c, extra + lo.t, extra + lo.b)
 }
