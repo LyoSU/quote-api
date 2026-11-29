@@ -318,7 +318,7 @@ const simpleExample = async () => {
       return
     }
 
-    const buffer = Buffer.from(response.data.image, 'base64')
+    const buffer = Buffer.from(response.data.result.image, 'base64')
     fs.writeFileSync('simple-quote.png', buffer)
     console.log("Saved simple-quote.png")
   } catch (error) {
@@ -363,7 +363,7 @@ const completeExample = async () => {
 
     // Option 1: Using the regular endpoint (returns base64)
     const response = await axios.post('https://quote.yuri.ly/generate', payload)
-    const buffer = Buffer.from(response.data.image, 'base64')
+    const buffer = Buffer.from(response.data.result.image, 'base64')
     fs.writeFileSync('quote.png', buffer)
     console.log("Saved quote.png")
 
