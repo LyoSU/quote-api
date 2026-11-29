@@ -11,6 +11,7 @@ const { drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawQuoteI
 const { paintMediaBadges } = require('./attachments')
 const { leaf, box, measure, place, render } = require('./layout-box')
 const { glass } = require('./styles')
+const { labelColors } = require('./color')
 
 // Design tokens live in styles.js; SP is the default (glass) preset — drawQuote
 // takes the resolved preset as `style`, everything below reads it as P.
@@ -86,7 +87,18 @@ function drawQuote (options) {
 
   let forwardNode = null
   if (isForward && forwardLabel) {
-    forwardNode = leaf(drawForwardLabel(forwardLabel, s(P.fonts.micro), accent, maxWidth), { role: 'text' })
+    if (P.accentMeta) {
+      forwardNode = leaf(drawForwardLabel(forwardLabel, s(P.fonts.micro), accent, maxWidth), { role: 'text' })
+    } else {
+      // Context, not a second name: regular weight in the secondary level,
+      // tucked under the name as one header (like the topic line above it).
+      const muted = labelColors(P, background.textColor || '#fff', background.colorOne).secondary
+      forwardNode = leaf(drawLabel(forwardLabel, s(P.fonts.micro), muted, { maxWidth }), { role: 'text' })
+      if (headerNode) {
+        headerNode = box({ dir: 'col', role: 'text', stretch: true, gap: s(sp.inline), children: [headerNode, forwardNode] })
+        forwardNode = null
+      }
+    }
   }
 
   let replyNode = null
