@@ -56,6 +56,13 @@ async function loadFonts () {
   console.log('Fonts loaded')
 }
 
+// Started early, awaited later: no unhandled rejection if a render bails out
+// before the await. The await still sees the error.
+function early (promise) {
+  promise.catch(() => {})
+  return promise
+}
+
 class QuoteGenerate {
   constructor (botToken) {
     // Self-hosted Bot API server (getFile + file downloads served cloud-style).
@@ -83,6 +90,12 @@ class QuoteGenerate {
     // Set when a requested media/avatar failed to load: the render is still
     // returned, but must not be cached as the real thing.
     this.degraded = false
+  }
+
+  // Thumbnail image by file_id (via getFile) or by URL.
+  async loadThumb (ref, isUrl) {
+    const fileUrl = isUrl ? ref : await this.telegram.getFileLink(ref)
+    return loadImage(await loadImageFromUrl(fileUrl))
   }
 
   async generate (backgroundColorOne, backgroundColorTwo, message, width, height, scale, emojiBrand) {
@@ -131,6 +144,63 @@ class QuoteGenerate {
       : null
     const nameWidth = Math.max(40 * scale, width - headerReserve(style, scale, viaBotCanvas, tagCanvas))
 
+    const fontSize = 24 * scale
+    const hasAlbum = Array.isArray(message.album) && message.album.length > 0
+    let textColor = backStyle === 'light' ? '#000' : '#fff'
+
+    // The downloads don't depend on each other: all of them start here, each
+    // is awaited where its result is drawn (same order, same output).
+    const statusP = message.from && message.from.emoji_status
+      ? loadCustomEmojiImage(String(message.from.emoji_status), this.telegram).catch(() => null)
+      : null
+    const cardP = early(drawCard(message, { scale, style, accent: nameColor, textColor, width, telegram: this.telegram, emojiBrand }))
+
+    // Media caps at ⅔ of the quote width (like Telegram photos). The caption
+    // wraps to the media, never the other way round.
+    let maxMediaSize = null
+    let albumP = null
+    let media = null
+    let mediaP = null
+    if (hasAlbum) {
+      // Several photos/videos sent together: one mosaic canvas (see album.js).
+      maxMediaSize = outerWidth * 2 / 3
+      albumP = early(drawAlbum(message.album.slice(0, MAX_ITEMS), {
+        maxWidth: maxMediaSize, scale, style, telegram: this.telegram, download: downloadMediaImage, spoiler: !!message.hasMediaSpoiler
+      }))
+    } else if (message.media) {
+      const type = message.media.url ? 'url' : 'id'
+      media = message.media.url || pickPhotoSize(message.media, outerWidth * 2 / 3)
+      maxMediaSize = outerWidth * 2 / 3
+      if (media && media.is_animated) {
+        if (media.thumb) {
+          media = media.thumb
+          maxMediaSize = maxMediaSize / 2
+        } else {
+          media = null
+        }
+      }
+      mediaP = early(downloadMediaImage(media, maxMediaSize, type, !!message.mediaCrop, this.telegram))
+    }
+
+    const avatarP = message.avatar && message.from ? early(drawAvatar(message.from, this.telegram)) : null
+
+    const reply = message.replyMessage
+    const replyHasMedia = !!(reply && reply.media && (reply.media.fileId || reply.media.kind))
+    const replyShown = !!(reply && reply.name && (reply.text || replyHasMedia))
+    const replyThumbP = replyShown && reply.media && reply.media.fileId && this.telegram
+      ? early(this.loadThumb(reply.media.fileId, false))
+      : null
+    const patternP = replyShown && style.block.emojiPattern && style.replyStyle === 'block' && reply.backgroundEmojiId
+      ? loadCustomEmojiImage(String(reply.backgroundEmojiId), this.telegram).catch(() => null)
+      : null
+
+    let audioThumbP = null
+    if (message.audio && !(message.voice && typeof message.voice === 'object') && !message.document) {
+      const thumbId = message.audio.thumb && (message.audio.thumb.file_id || message.audio.thumb)
+      const isUrl = typeof thumbId === 'string' && thumbId.startsWith('http')
+      if (thumbId && (isUrl || this.telegram)) audioThumbP = early(this.loadThumb(thumbId, isUrl))
+    }
+
     let nameCanvas
     if (message.from && message.from.name !== false && (message.from.name || message.from.first_name || message.from.last_name)) {
       let name = message.from.name || `${message.from.first_name || ''} ${message.from.last_name || ''}`.trim()
@@ -148,7 +218,7 @@ class QuoteGenerate {
       let hasStatus = false
       if (message.from.emoji_status) {
         const statusId = String(message.from.emoji_status)
-        const statusImage = await loadCustomEmojiImage(statusId, this.telegram).catch(() => null)
+        const statusImage = await statusP
         if (statusImage) {
           name += ' ' + STATUS_PLACEHOLDER
           nameEntities.push({
@@ -202,13 +272,9 @@ class QuoteGenerate {
       }
     }
 
-    const fontSize = 24 * scale
-    const hasAlbum = Array.isArray(message.album) && message.album.length > 0
-    let textColor = backStyle === 'light' ? '#000' : '#fff'
-
     // Checklist / gift / giveaway / story → an in-bubble card (cards.js). It
     // replaces the bot's plain-text fallback; only a gift's own message stays.
-    const card = await drawCard(message, { scale, style, accent: nameColor, textColor, width, telegram: this.telegram, emojiBrand })
+    const card = await cardP
     if (card) message = { ...message, text: card.text, entities: card.entities }
 
     // 1–3 emoji and nothing else: Telegram shows them big, without a bubble
@@ -237,19 +303,14 @@ class QuoteGenerate {
 
     let mediaCanvas = null
     let mediaType = null
-    let maxMediaSize = null
 
     if (bigEmoji) {
       mediaCanvas = bigEmoji
       mediaType = 'sticker'
       maxMediaSize = Math.max(bigEmoji.width, bigEmoji.height)
     } else if (hasAlbum) {
-      // Several photos/videos sent together: one mosaic canvas (see album.js).
-      maxMediaSize = outerWidth * 2 / 3
       try {
-        mediaCanvas = await drawAlbum(message.album.slice(0, MAX_ITEMS), {
-          maxWidth: maxMediaSize, scale, style, telegram: this.telegram, download: downloadMediaImage, spoiler: !!message.hasMediaSpoiler
-        })
+        mediaCanvas = await albumP
         if (mediaCanvas) mediaType = 'album'
         else console.warn('Failed to download album, skipping')
         if (!mediaCanvas || mediaCanvas.partial) this.degraded = true
@@ -258,32 +319,8 @@ class QuoteGenerate {
         this.degraded = true
       }
     } else if (message.media) {
-      let media, type
-      let crop = !!message.mediaCrop
-
-      if (message.media.url) {
-        type = 'url'
-        media = message.media.url
-      } else {
-        type = 'id'
-        media = pickPhotoSize(message.media, outerWidth * 2 / 3)
-      }
-
-      // Media caps at ⅔ of the quote width (like Telegram photos). The caption
-      // wraps to the media, never the other way round.
-      maxMediaSize = outerWidth * 2 / 3
-
-      if (media && media.is_animated) {
-        if (media.thumb) {
-          media = media.thumb
-          maxMediaSize = maxMediaSize / 2
-        } else {
-          media = null
-        }
-      }
-
       try {
-        const img = await downloadMediaImage(media, maxMediaSize, type, crop, this.telegram)
+        const img = await mediaP
         // "Tap to reveal" media: veil it so nothing is recognizable. Assigned
         // only once the veil succeeds — a failed veil drops the media.
         mediaCanvas = img && message.hasMediaSpoiler ? await applySpoiler(img, scale) : img
@@ -368,7 +405,7 @@ class QuoteGenerate {
     let avatarCanvas
     if (message.avatar && message.from) {
       try {
-        avatarCanvas = await drawAvatar(message.from, this.telegram)
+        avatarCanvas = await avatarP
         if (!avatarCanvas || avatarCanvas.photoFailed) this.degraded = true
       } catch (error) {
         this.degraded = true
@@ -378,9 +415,7 @@ class QuoteGenerate {
     }
 
     let replyData = null
-    const replyHasMedia = !!(message.replyMessage && message.replyMessage.media &&
-      (message.replyMessage.media.fileId || message.replyMessage.media.kind))
-    if (message.replyMessage && message.replyMessage.name && (message.replyMessage.text || replyHasMedia)) {
+    if (replyShown) {
       try {
         const chatId = message.replyMessage.chatId || 0
         const replyAccent = resolveAccent(message.replyMessage.accentColorId, lightBubble)
@@ -427,19 +462,14 @@ class QuoteGenerate {
           }
 
           // Profile background emoji → faint pattern in the chip (glass only).
-          const bgEmojiId = message.replyMessage.backgroundEmojiId
-          if (style.block.emojiPattern && style.replyStyle === 'block' && bgEmojiId) {
-            replyData.patternEmoji = await loadCustomEmojiImage(String(bgEmojiId), this.telegram).catch(() => null)
-          }
+          if (patternP) replyData.patternEmoji = await patternP
 
           // Thumbnail of the replied media (photo/video/sticker…), like the
           // modern Telegram reply preview. Best-effort — silently skipped.
           const replyMedia = message.replyMessage.media
-          if (replyMedia && replyMedia.fileId && this.telegram) {
+          if (replyThumbP) {
             try {
-              const fileUrl = await this.telegram.getFileLink(replyMedia.fileId)
-              const buffer = await loadImageFromUrl(fileUrl)
-              replyData.thumb = await loadImage(buffer)
+              replyData.thumb = await replyThumbP
             } catch (error) {
               console.warn('Failed to load reply thumb:', error.message)
             }
@@ -465,12 +495,9 @@ class QuoteGenerate {
       attachment = drawDocumentRow(message.document, nameColor, textColor, scale, attachMaxW)
     } else if (message.audio) {
       let audioThumb = null
-      const thumbId = message.audio.thumb && (message.audio.thumb.file_id || message.audio.thumb)
-      const isUrl = typeof thumbId === 'string' && thumbId.startsWith('http')
-      if (thumbId && (isUrl || this.telegram)) {
+      if (audioThumbP) {
         try {
-          const fileUrl = isUrl ? thumbId : await this.telegram.getFileLink(thumbId)
-          audioThumb = await loadImage(await loadImageFromUrl(fileUrl))
+          audioThumb = await audioThumbP
         } catch (error) {
           console.warn('Failed to load audio thumb:', error.message)
         }
