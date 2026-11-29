@@ -5,6 +5,7 @@ const ratelimit = require('koa-ratelimit')
 const Router = require('koa-router')
 const Koa = require('koa')
 const { loadFonts } = require('./utils')
+const redactToken = require('./utils/redact-token')
 
 const app = new Koa()
 
@@ -20,7 +21,8 @@ if (process.env.TRUST_PROXY) {
   if (process.env.PROXY_IP_HEADER) app.proxyIpHeader = process.env.PROXY_IP_HEADER
 }
 
-app.use(logger())
+// The legacy ?botToken= query would otherwise land in every access-log line.
+app.use(logger((line) => console.log(redactToken(line))))
 app.use(responseTime())
 app.use(bodyParser())
 

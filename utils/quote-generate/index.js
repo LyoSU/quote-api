@@ -5,6 +5,7 @@ const path = require('path')
 const { registerFont, loadImage, createCanvas } = require('canvas')
 const { Telegram } = require('telegraf')
 const loadImageFromUrl = require('../image-load-url')
+const redactToken = require('../redact-token')
 const emojiDb = require('../emoji-db')
 
 const { drawMultilineText } = require('./text-renderer')
@@ -71,7 +72,12 @@ class QuoteGenerate {
       this.telegram.getFileLink = (fileId) => {
         const id = fileId && typeof fileId === 'object' ? fileId.file_id : fileId
         if (typeof id !== 'string' || !id) return Promise.reject(new Error('Invalid file_id'))
-        return Telegram.prototype.getFileLink.call(this.telegram, id)
+        // getFile's network errors quote the …/bot<token>/getFile URL.
+        return Telegram.prototype.getFileLink.call(this.telegram, id).catch((err) => {
+          if (err && err.message) err.message = redactToken(err.message)
+          if (err && err.stack) err.stack = redactToken(err.stack)
+          throw err
+        })
       }
     }
   }

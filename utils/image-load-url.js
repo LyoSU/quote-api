@@ -2,6 +2,7 @@ const https = require('https')
 const http = require('http')
 const dns = require('dns')
 const net = require('net')
+const redactToken = require('./redact-token')
 
 const REQUEST_TIMEOUT_MS = 10000
 const MAX_RESPONSE_BYTES = 20 * 1024 * 1024
@@ -64,7 +65,7 @@ function doRequest (url, filter, redirectCount) {
     const transport = parsed.protocol === 'https:' ? https : http
 
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-      return reject(new Error(`Unsupported protocol ${parsed.protocol} for ${url}`))
+      return reject(new Error(`Unsupported protocol ${parsed.protocol} for ${redactToken(url)}`))
     }
 
     const options = {
@@ -89,7 +90,7 @@ function doRequest (url, filter, redirectCount) {
       if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
         res.resume()
         if (redirectCount >= MAX_REDIRECTS) {
-          return reject(new Error(`Too many redirects (${MAX_REDIRECTS}) for ${url}`))
+          return reject(new Error(`Too many redirects (${MAX_REDIRECTS}) for ${redactToken(url)}`))
         }
         // A malformed Location throws here, outside the Promise executor —
         // uncaught, that would take the whole process down.
@@ -97,14 +98,14 @@ function doRequest (url, filter, redirectCount) {
         try {
           redirectUrl = new URL(res.headers.location, url).href
         } catch (err) {
-          return reject(new Error(`Invalid redirect location for ${url}`))
+          return reject(new Error(`Invalid redirect location for ${redactToken(url)}`))
         }
         return resolve(doRequest(redirectUrl, filter, redirectCount + 1))
       }
 
       if (res.statusCode < 200 || res.statusCode >= 300) {
         res.resume()
-        return reject(new Error(`HTTP ${res.statusCode} for ${url}`))
+        return reject(new Error(`HTTP ${res.statusCode} for ${redactToken(url)}`))
       }
 
       if (filter && filter(res.headers)) {
@@ -121,7 +122,7 @@ function doRequest (url, filter, redirectCount) {
         if (totalBytes > MAX_RESPONSE_BYTES) {
           req.destroy()
           res.destroy()
-          return reject(new Error(`Response exceeded ${MAX_RESPONSE_BYTES} bytes for ${url}`))
+          return reject(new Error(`Response exceeded ${MAX_RESPONSE_BYTES} bytes for ${redactToken(url)}`))
         }
         chunks.push(chunk)
       })
@@ -130,7 +131,7 @@ function doRequest (url, filter, redirectCount) {
 
     req.setTimeout(REQUEST_TIMEOUT_MS, () => {
       req.destroy()
-      reject(new Error(`Request timed out after ${REQUEST_TIMEOUT_MS}ms for ${url}`))
+      reject(new Error(`Request timed out after ${REQUEST_TIMEOUT_MS}ms for ${redactToken(url)}`))
     })
 
     req.on('error', (err) => reject(err))
