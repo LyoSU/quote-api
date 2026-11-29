@@ -83,6 +83,7 @@ const glass = {
   // `pre` code block: monospace on a faint tint of the text color.
   code: { padX: 12, padY: 10, fill: 0.07, radius: BLOCK_RADIUS },
   microAlpha: 0.65, // muted secondary text (row meta, member tag)
+  replyTextAlpha: 0.78, // reply preview text: context, one step behind the message it frames
   // Accent block — the modern-Telegram rounded tinted block used for both
   // the reply preview and the partial-quote body: solid bar on the left,
   // accent tint behind, optional ❝ in the corner.
@@ -164,6 +165,7 @@ const classic = {
   avatarAlign: 'top',
   shadow: null,
   nameGradient: false,
+  replyTextAlpha: 1,
   replyStyle: 'line',
   rich: { ...RICH, radius: 4 } // flat look: containers stay near-square, like the line reply
 }

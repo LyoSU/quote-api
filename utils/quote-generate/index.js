@@ -19,7 +19,17 @@ const { drawLabel } = require('./canvas-utils')
 const { fontMetrics, loadCustomEmojiImage } = require('./text-prepare')
 const { resolveAccent, peerColorIndex } = require('./accent-colors')
 const { loadIcons, drawVoiceRow, drawDocumentRow, drawAudioRow, formatDuration } = require('./attachments')
-const { lightOrDark, colorLuminance, ensureContrast } = require('./color')
+const { lightOrDark, colorLuminance, ensureContrast, hexToRgb, rgbToHex, normalizeColor } = require('./color')
+
+// Secondary label: the text color settled toward the bubble by `alpha`, as a
+// solid color — emoji in the run stay at full strength (a globalAlpha would
+// wash them out). alpha 1 = the text color itself.
+function secondaryColor (text, bubble, alpha = 1) {
+  if (alpha >= 1) return text
+  const a = hexToRgb(normalizeColor(text))
+  const b = hexToRgb(normalizeColor(bubble))
+  return rgbToHex(a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))))
+}
 const { NAME_COLORS_LIGHT, NAME_COLORS_DARK } = require('./constants')
 const { getStyle } = require('./styles')
 const { drawCard, drawTopicLine, drawStoryRing } = require('./cards')
@@ -485,7 +495,7 @@ class QuoteGenerate {
         const replyTextCanvas = replyText
           ? await drawMultilineText(
             replyText, message.replyMessage.entities || [],
-            replyTextFontSize, textColor,
+            replyTextFontSize, secondaryColor(textColor, backgroundColorOne, style.replyTextAlpha),
             0, replyTextFontSize, replyWidth, replyTextFontSize, emojiBrand, this.telegram
           )
           : null
