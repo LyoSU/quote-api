@@ -657,9 +657,10 @@ module.exports = async function generate (parm) {
     height = outH + downPadding
 
     if (format === 'png') quoteImage = await imageSharp.png().toBuffer()
-    // Lossless at effort 0: the same pixels as the default effort 4, which
-    // spent 40–170 ms of CPU per sticker for a ~25% smaller file.
-    else quoteImage = await imageSharp.webp({ lossless: true, effort: 0, force: true }).toBuffer()
+    // Lossless at effort 1: the same pixels as the default effort 4, which
+    // spent 40–170 ms of CPU per sticker for a few % smaller file (effort 0
+    // is cheaper still but up to +80% bytes — too close to the 512 KB sticker cap).
+    else quoteImage = await imageSharp.webp({ lossless: true, effort: 1, force: true }).toBuffer()
   } else if (type === 'image') {
     // One margin on all four sides, measured from what is VISIBLE (avatar and
     // bubble edges) — the quote canvas itself carries uneven transparent
