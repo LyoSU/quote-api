@@ -170,8 +170,10 @@ async function opticalSpacing (qg) {
 
         // Ink check: first/last strongly-colored rows inside the bubble body.
         const fill = [0x1b, 0x14, 0x29]
-        const x0 = Math.round(bubble.x + 4 * scale)
-        const x1 = Math.round(bubble.x + bubble.w - 4 * scale)
+        // Columns inside the content inset only: the glass rim's specular lip
+        // runs round the corners and is not text ink.
+        const x0 = Math.round(bubble.x + (st.space.inset.x - 2) * scale)
+        const x1 = Math.round(bubble.x + bubble.w - (st.space.inset.x - 2) * scale)
         const y0 = Math.round(bubble.y + 4 * scale)
         const y1 = Math.round(bubble.y + bubble.h - 4 * scale)
         const data = canvas.getContext('2d').getImageData(x0, y0, x1 - x0, y1 - y0).data
