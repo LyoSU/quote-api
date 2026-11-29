@@ -2,11 +2,20 @@ const https = require('https')
 const http = require('http')
 const dns = require('dns')
 const net = require('net')
+const sharp = require('sharp')
 const redactToken = require('./redact-token')
 
 const REQUEST_TIMEOUT_MS = 10000
 const MAX_RESPONSE_BYTES = 20 * 1024 * 1024
 const MAX_REDIRECTS = 5
+// The byte cap bounds the download, not the decode: a 20 MB PNG of one flat
+// colour can decode to gigabytes of pixels in canvas. Anything over this many
+// pixels is downscaled by sharp (which streams) before canvas ever sees it —
+// a quote never draws an image anywhere near this large.
+const MAX_DECODED_PIXELS = 25 * 1000 * 1000
+const MAX_DECODED_SIDE = 4096
+// Past this even sharp's streaming resize is minutes of CPU: refused outright.
+const MAX_INPUT_PIXELS = 268 * 1000 * 1000
 
 // SSRF guard: media/avatar URLs come from the request body, so without this
 // a caller could make the server fetch cloud metadata (169.254.169.254),
@@ -138,5 +147,32 @@ function doRequest (url, filter, redirectCount) {
   })
 }
 
-module.exports = (url, filter = false) => doRequest(url, filter, 0)
+/**
+ * Returns the buffer as is, unless it's an image too large to decode safely —
+ * then a downscaled PNG of it. Not an image sharp can read (video, Lottie…)?
+ * Left untouched for the caller's own decoder.
+ */
+async function fitDecodedSize (buffer) {
+  if (!buffer || buffer.length === 0) return buffer
+  let meta
+  try {
+    meta = await sharp(buffer, { limitInputPixels: false }).metadata()
+  } catch (_) {
+    return buffer
+  }
+  const pixels = (meta.width || 0) * (meta.height || 0)
+  if (pixels <= MAX_DECODED_PIXELS) return buffer
+  if (pixels > MAX_INPUT_PIXELS) throw new Error(`Image too large to decode (${meta.width}x${meta.height})`)
+  // Header-only read above; the resize below streams, so the full-size image is
+  // never held in memory at once. The size policy is final: on failure nothing
+  // is returned for another decoder to try.
+  return sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+    .resize(MAX_DECODED_SIDE, MAX_DECODED_SIDE, { fit: 'inside', withoutEnlargement: true })
+    .png()
+    .toBuffer()
+    .catch(() => { throw new Error(`Image too large to decode (${meta.width}x${meta.height})`) })
+}
+
+module.exports = (url, filter = false) => doRequest(url, filter, 0).then(fitDecodedSize)
+module.exports.fitDecodedSize = fitDecodedSize
 module.exports.isPrivateIp = isPrivateIp

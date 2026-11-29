@@ -452,9 +452,20 @@ function canvasToSharp (canvas) {
   return sharp(out, { raw: { width: canvas.width, height: canvas.height, channels: 4 } })
 }
 
+const MAX_MESSAGES = 50
+const MAX_LAYOUT_WIDTH = 2048
+const MAX_LAYOUT_HEIGHT = 512 * 1.5 * 15 * 15
+const PIXEL_BUDGET = 256 * 1000 * 1000
+
+function clampDim (value, fallback, max) {
+  const n = Number(value)
+  return Number.isFinite(n) && n > 0 ? Math.min(n, max) : fallback
+}
+
 module.exports = async function generate (parm) {
   if (!parm) return { error: 'query_empty' }
   if (!Array.isArray(parm.messages) || parm.messages.length < 1) return { error: 'messages_empty' }
+  if (parm.messages.length > MAX_MESSAGES) return { error: 'messages_too_many' }
   // `type` is echoed in the quote-type header: an unknown value rendered as
   // png anyway, and one with a non-header character then failed with a 500.
   if (parm.type && !QUOTE_TYPES.includes(parm.type)) parm = Object.assign({}, parm, { type: 'png' })
@@ -465,8 +476,15 @@ module.exports = async function generate (parm) {
 
   const botToken = parm.botToken || process.env.BOT_TOKEN
   const quoteGenerate = new QuoteGenerate(botToken)
+  // Layout size before scaling: finite and bounded (the bot sends ≤ ~740 wide).
+  const layoutWidth = clampDim(parm.width, 512, MAX_LAYOUT_WIDTH)
+  const layoutHeight = clampDim(parm.height, 512, MAX_LAYOUT_HEIGHT)
   const rawScale = parseFloat(parm.scale) || 2
-  const scale = Math.min(20, Math.max(1, Number.isFinite(rawScale) ? rawScale : 2))
+  // Memory grows with messages × (width·scale)²: past the budget the scale
+  // comes down, so `50 messages at s20` can't take the worker down. Everyday
+  // requests (a 50-message image at the bot's default scale) stay under it.
+  const budgetScale = Math.sqrt(PIXEL_BUDGET / parm.messages.length) / layoutWidth
+  const scale = Math.max(1, Math.min(20, budgetScale, Number.isFinite(rawScale) ? rawScale : 2))
   const rawBrand = parm.emojiBrand || 'apple'
   const emojiBrand = ALLOWED_EMOJI_BRANDS.has(rawBrand) ? rawBrand : 'apple'
 
@@ -530,8 +548,8 @@ module.exports = async function generate (parm) {
           background.colorOne,
           background.colorTwo,
           validMessages[index],
-          parm.width,
-          parm.height,
+          layoutWidth,
+          layoutHeight,
           scale,
           emojiBrand
         ).then((canvas) => {

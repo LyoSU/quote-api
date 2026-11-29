@@ -74,9 +74,10 @@ Content-Type: `application/json`
 | `backgroundColor`   | string   | No       | Background color (HEX, CSS-name or `random`).                                                                   |
 |                     |          |          | - If string contains slash, e.g., `"#111/#222"`, it creates a gradient.                                         |
 |                     |          |          | - If starts with `//`, creates a semi-transparent variant.                                                      |
-| `width`             | number   | No       | Layout width in px (before scaling).                                                                            |
+| `width`             | number   | No       | Layout width in px (before scaling), up to 2048.                                                                |
 | `height`            | number   | No       | Layout height in px (before scaling).                                                                           |
 | `scale`             | number   | No       | Scaling factor (1–20). Default is `2`.                                                                          |
+|                     |          |          | Lowered automatically when many messages at a high scale would exceed the memory budget.                        |
 | `emojiBrand`        | string   | No       | Emoji brand: `apple` (default), `google`, `twitter`, etc.                                                       |
 | `messages`          | array    | Yes      | List of messages (see [Message Object](#message-object)).                                                      |
 
@@ -248,6 +249,7 @@ Possible error responses:
 ```json
 {"error": "query_empty"} // No parameters provided
 {"error": "messages_empty"} // No messages in the request
+{"error": "messages_too_many"} // More than 50 messages
 {"error": "empty_messages"} // No valid messages could be processed
 ```
 
