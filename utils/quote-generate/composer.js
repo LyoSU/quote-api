@@ -260,6 +260,7 @@ function drawQuote (options) {
     const rect = one === two
       ? drawRoundRect(one, n.w, n.h, radii, tailSize, 0, tailTop)
       : drawGradientRoundRect(one, two, n.w, n.h, radii, tailSize, 0, tailTop)
+    if (P.glass) paintSheen(rect, n.h, lightFill)
     ctx.save()
     // A soft neutral drop shadow lifts the sticker off any chat wallpaper.
     applyShadow(ctx, P, s)
@@ -403,6 +404,21 @@ function drawTag (text, role, P, s, textColor) {
 // running under its neighbours.
 function headerReserve (P, scale, ...canvases) {
   return canvases.filter(Boolean).reduce((sum, c) => sum + c.width + P.space.inline * scale, 0)
+}
+
+// Lit material: the pane is a touch brighter where the light enters (top)
+// and settles to the base color by mid-height — a flat fill reads as paper.
+// Light fills shade the bottom instead (white can't get brighter).
+function paintSheen (rect, h, light) {
+  const ctx = rect.getContext('2d')
+  const g = light ? ctx.createLinearGradient(0, h * 0.4, 0, h) : ctx.createLinearGradient(0, 0, 0, h * 0.6)
+  g.addColorStop(0, light ? 'rgba(0, 0, 0, 0)' : 'rgba(255, 255, 255, 0.05)')
+  g.addColorStop(1, light ? 'rgba(0, 0, 0, 0.025)' : 'rgba(255, 255, 255, 0)')
+  ctx.save()
+  ctx.globalCompositeOperation = 'source-atop'
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, rect.width, rect.height)
+  ctx.restore()
 }
 
 // Soft drop shadow (no-op for flat styles).
