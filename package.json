@@ -31,7 +31,6 @@
     "koa": "^2.16.4",
     "koa-bodyparser": "^4.2.1",
     "koa-logger": "^3.2.1",
-    "koa-ratelimit": "^4.2.1",
     "koa-response-time": "^2.1.0",
     "koa-router": "^7.4.0",
     "lru-cache": "^5.1.1",

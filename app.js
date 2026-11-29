@@ -1,11 +1,11 @@
 const logger = require('koa-logger')
 const responseTime = require('koa-response-time')
 const bodyParser = require('koa-bodyparser')
-const ratelimit = require('koa-ratelimit')
 const Router = require('koa-router')
 const Koa = require('koa')
 const { loadFonts } = require('./utils')
 const redactToken = require('./utils/redact-token')
+const ratelimit = require('./helpers/ratelimit')
 
 const app = new Koa()
 
@@ -26,11 +26,7 @@ app.use(logger((line) => console.log(redactToken(line))))
 app.use(responseTime())
 app.use(bodyParser())
 
-const ratelimitDb = new Map()
-
 app.use(ratelimit({
-  driver: 'memory',
-  db: ratelimitDb,
   duration: 1000 * 55,
   errorMessage: {
     ok: false,
@@ -46,7 +42,6 @@ app.use(ratelimit({
     total: 'Rate-Limit-Total'
   },
   max: 20,
-  disableHeader: false,
   whitelist: (ctx) => {
     // The bot sends its token in the request body (kept out of the URL/access
     // logs); accept either location so its own requests stay un-throttled.
@@ -54,8 +49,6 @@ app.use(ratelimit({
     // Without BOT_TOKEN set, `undefined === undefined` whitelisted every
     // token-less request — i.e. disabled rate limiting entirely.
     return Boolean(process.env.BOT_TOKEN) && token === process.env.BOT_TOKEN
-  },
-  blacklist: (ctx) => {
   }
 }))
 
