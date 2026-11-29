@@ -94,7 +94,9 @@ class QuoteGenerate {
     const outerWidth = Math.max(1, (width || 512) * scale)
     const chrome = (style.avatar + style.avatarGap + 2 * style.space.inset.x + style.shadowPad) * scale
     width = Math.max(160 * scale, outerWidth - chrome)
-    height = Math.max(1, (height || 512) * scale)
+    // Floor of 2× the font: text budgets are `height - fontSize`, and a
+    // nonpositive budget would mean "unlimited" to the layout (≥ one line).
+    height = Math.max(48 * scale, (Number(height) || 512) * scale)
     const maxLines = Math.max(1, Math.min(style.maxLines, Number(message.maxLines) || style.maxLines))
 
     const backStyle = lightOrDark(backgroundColorOne)

@@ -129,6 +129,10 @@ function layoutText (prepared, maxWidth, maxHeight) {
 
   currentLine.direction = getLineDirection(segments, 0)
 
+  // Every line break obeys the height budget (0 = unlimited): hard breaks,
+  // word wrap and grapheme splitting of an overlong word alike.
+  const noRoomForLine = () => maxHeight > 0 && lineY + lineHeight > maxHeight
+
   for (let i = 0; i < segments.length; i++) {
     const seg = segments[i]
 
@@ -136,7 +140,7 @@ function layoutText (prepared, maxWidth, maxHeight) {
     if (seg.kind === 'break') {
       // Only truncate if there is actual content after this break
       const hasMoreContent = i + 1 < segments.length
-      if (hasMoreContent && maxHeight > 0 && lineY + lineHeight > maxHeight) {
+      if (hasMoreContent && noRoomForLine()) {
         truncated = true
         applyTruncation(currentLine, prepared, maxWidth)
         break
@@ -191,6 +195,11 @@ function layoutText (prepared, maxWidth, maxHeight) {
           currentLine.width += fitWidth
 
           if (!isLast) {
+            if (noRoomForLine()) {
+              truncated = true
+              applyTruncation(currentLine, prepared, maxWidth)
+              break
+            }
             if (currentLine.width > maxLineWidth) maxLineWidth = currentLine.width
             currentLine.y = lineY
             lines.push(currentLine)
@@ -199,6 +208,7 @@ function layoutText (prepared, maxWidth, maxHeight) {
           }
           cursor += fitCount
         }
+        if (truncated) break
         continue
       }
     }
@@ -208,7 +218,7 @@ function layoutText (prepared, maxWidth, maxHeight) {
       // Overflow — need to break
 
       // Check if next line would exceed maxHeight
-      if (maxHeight > 0 && lineY + lineHeight > maxHeight) {
+      if (noRoomForLine()) {
         truncated = true
         applyTruncation(currentLine, prepared, maxWidth)
         break
@@ -289,6 +299,11 @@ function layoutText (prepared, maxWidth, maxHeight) {
               currentLine.width += rWidth
 
               if (!remIsLast) {
+                if (noRoomForLine()) {
+                  truncated = true
+                  applyTruncation(currentLine, prepared, maxWidth)
+                  break
+                }
                 if (currentLine.width > maxLineWidth) maxLineWidth = currentLine.width
                 currentLine.y = lineY
                 lines.push(currentLine)
@@ -297,6 +312,7 @@ function layoutText (prepared, maxWidth, maxHeight) {
               }
               remCursor += rFit
             }
+            if (truncated) break
             continue
           }
         }
@@ -407,6 +423,20 @@ function applyTruncation (line, prepared, maxWidth) {
   }
   if (totalWidth <= 0) {
     totalWidth = line.segments[0].width
+    // A piece of a split long word keeps only the graphemes that leave room
+    // for the ellipsis (at least one).
+    const piece = line.segments[0]
+    const seg = prepared.segments[piece.index]
+    const gData = totalWidth > targetWidth && seg.kind === 'text' && prepared.computeGraphemeWidths && prepared.computeGraphemeWidths(seg)
+    if (gData) {
+      const start = piece.graphemeStart || 0
+      const end = piece.graphemeEnd !== undefined ? piece.graphemeEnd : gData.widths.length
+      let g = start + 1
+      let w = gData.widths[start]
+      while (g < end && w + gData.widths[g] <= targetWidth) w += gData.widths[g++]
+      piece.graphemeEnd = g
+      piece.width = totalWidth = w
+    }
   }
   // The ellipsis is part of the line: the canvas must be wide enough for it
   line.width = totalWidth + ellipsisWidth
