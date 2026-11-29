@@ -7,6 +7,7 @@ const { brands: emojiBrands } = require('../utils/emoji-image')
 const { SP } = require('../utils/quote-generate/composer')
 const { getStyle } = require('../utils/quote-generate/styles')
 
+const QUOTE_TYPES = ['quote', 'image', 'stories', 'png']
 const ALLOWED_EMOJI_BRANDS = new Set(Object.keys(emojiBrands))
 
 function normalizeMessage (message) {
@@ -426,6 +427,9 @@ function canvasToSharp (canvas) {
 module.exports = async function generate (parm) {
   if (!parm) return { error: 'query_empty' }
   if (!Array.isArray(parm.messages) || parm.messages.length < 1) return { error: 'messages_empty' }
+  // `type` is echoed in the quote-type header: an unknown value rendered as
+  // png anyway, and one with a non-header character then failed with a 500.
+  if (parm.type && !QUOTE_TYPES.includes(parm.type)) parm = Object.assign({}, parm, { type: 'png' })
 
   // Rendering mutates the messages; a sticker that comes out narrower than
   // 512px is rendered again from this pristine copy (see the sticker branch).
