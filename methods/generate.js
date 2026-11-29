@@ -736,5 +736,9 @@ module.exports = async function generate (parm) {
   if (ext) image = quoteImage
   else image = quoteImage.toString('base64')
 
-  return { image, type, width, height, ext }
+  // The bytes are webp only for a webp sticker; every other branch is PNG,
+  // whatever extension the URL asked for.
+  const mime = type === 'quote' && format !== 'png' ? 'image/webp' : 'image/png'
+
+  return { image, type, width, height, ext, mime }
 }
