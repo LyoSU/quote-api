@@ -433,24 +433,112 @@ function roundedVBar (ctx, x, y, w, h) {
   ctx.fill()
 }
 
+// Linear-light luminance of an sRGB byte.
+const LIN = Array.from({ length: 256 }, (_, v) => {
+  const c = v / 255
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+})
+
+/**
+ * Clear glass over media: the pixels under the chip, blurred and clipped to
+ * its shape, dimmed just enough for white text, and a thin specular edge.
+ * `shape(ctx)` builds the chip path. The blur is a downscale → upscale of a
+ * small patch (bilinear), so it costs a couple of tiny drawImage calls.
+ */
+function paintGlassChip (ctx, bx, by, bw, bh, shape, s, G) {
+  const src = ctx.canvas
+  const m = Math.ceil(s(G.blur)) // room so edge pixels blur from real content
+  const sx = Math.max(0, Math.floor(bx - m))
+  const sy = Math.max(0, Math.floor(by - m))
+  const sw = Math.min(src.width, Math.ceil(bx + bw + m)) - sx
+  const sh = Math.min(src.height, Math.ceil(by + bh + m)) - sy
+  if (sw < 2 || sh < 2) return
+  const k = Math.max(2, s(G.blur) / 2) // downscale factor ≈ blur radius / 2
+  const small = createCanvas(Math.max(1, Math.round(sw / k)), Math.max(1, Math.round(sh / k)))
+  const sctx = small.getContext('2d')
+  sctx.imageSmoothingEnabled = true
+  sctx.imageSmoothingQuality = 'high'
+  sctx.drawImage(src, sx, sy, sw, sh, 0, 0, small.width, small.height)
+
+  // Mean luminance under the chip → dim to bring it down to `G.target`
+  // (white text stays legible on a bright photo; a dark one gets ~none).
+  const d = sctx.getImageData(0, 0, small.width, small.height).data
+  let sum = 0
+  let n = 0
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 8) continue
+    sum += 0.2126 * LIN[d[i]] + 0.7152 * LIN[d[i + 1]] + 0.0722 * LIN[d[i + 2]]
+    n++
+  }
+  const lum = n ? sum / n : 0
+  const dim = Math.min(G.dimMax, Math.max(G.dimMin, 1 - G.target / Math.max(lum, 1e-3)))
+
+  ctx.save()
+  shape(ctx)
+  ctx.clip()
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(small, sx, sy, sw, sh)
+  ctx.fillStyle = `rgba(0, 0, 0, ${dim.toFixed(3)})`
+  ctx.fillRect(sx, sy, sw, sh)
+  // Over dark media the pane lifts a little instead — a body, not a ring.
+  const lift = G.lift * Math.max(0, 1 - lum / G.target)
+  if (lift > 0.005) {
+    ctx.fillStyle = `rgba(255, 255, 255, ${lift.toFixed(3)})`
+    ctx.fillRect(sx, sy, sw, sh)
+  }
+  // Specular edge: bright along the top, fading out toward the bottom.
+  const lw = s(G.edge)
+  const g = ctx.createLinearGradient(0, by, 0, by + bh)
+  g.addColorStop(0, `rgba(255, 255, 255, ${G.edgeTop})`)
+  g.addColorStop(1, `rgba(255, 255, 255, ${G.edgeBottom})`)
+  shape(ctx)
+  ctx.lineWidth = lw * 2 // centered stroke, the clip keeps the inner half
+  ctx.strokeStyle = g
+  ctx.stroke()
+  ctx.restore()
+}
+
+function pillPath (bx, by, bw, bh) {
+  const r = bh / 2
+  return (ctx) => {
+    ctx.beginPath()
+    ctx.moveTo(bx + r, by)
+    ctx.arcTo(bx + bw, by, bx + bw, by + bh, r)
+    ctx.arcTo(bx + bw, by + bh, bx, by + bh, r)
+    ctx.arcTo(bx, by + bh, bx, by, r)
+    ctx.arcTo(bx, by, bx + bw, by, r)
+    ctx.closePath()
+  }
+}
+
 /**
  * Overlay badges for media, painted in DESTINATION space (after the media
  * is scaled into the bubble): centered play button and/or a bottom-left chip
  * ("GIF", "0:42"). `ctx` is the final canvas, (x, y, w, h) the media rect.
+ * Glass styles read the media under each chip (clear glass); flat styles
+ * keep a solid dark chip.
  */
 function paintMediaBadges (ctx, x, y, w, h, badge, scale, style) {
   const s = (v) => v * scale
   if (!badge) return
   const P = style || glass
+  const G = P.glass ? P.badge.glass : null
+  const chip = (bx, by, bw, bh, shape) => {
+    if (G) return paintGlassChip(ctx, bx, by, bw, bh, shape, s, G)
+    ctx.fillStyle = `rgba(0, 0, 0, ${P.badge.bg})`
+    shape(ctx)
+    ctx.fill()
+  }
   ctx.save()
   if (badge.play) {
     const d = Math.min(s(P.badge.play), w * 0.45, h * 0.45)
     const cx = x + w / 2
     const cy = y + h / 2
-    ctx.fillStyle = `rgba(0, 0, 0, ${P.badge.bg})`
-    ctx.beginPath()
-    ctx.arc(cx, cy, d / 2, 0, Math.PI * 2)
-    ctx.fill()
+    chip(cx - d / 2, cy - d / 2, d, d, (c) => {
+      c.beginPath()
+      c.arc(cx, cy, d / 2, 0, Math.PI * 2)
+    })
     const size = d * 0.62
     paintIcon(ctx, 'play', cx - size / 2, cy - size / 2, size, () => {
       const r = d * 0.24
@@ -464,7 +552,7 @@ function paintMediaBadges (ctx, x, y, w, h, badge, scale, style) {
     })
   }
   if (badge.label) {
-    // Solid dark pill hugging the label's visible band (cap line → baseline).
+    // Chip hugging the label's visible band (cap line → baseline).
     const label = drawLabel(badge.label, s(P.fonts.micro), '#fff')
     const o = label.optical
     const padX = s(P.badge.padX)
@@ -473,16 +561,7 @@ function paintMediaBadges (ctx, x, y, w, h, badge, scale, style) {
     const bh = label.height - o.t - o.b + padY * 2
     const bx = x + s(P.badge.inset)
     const by = y + h - bh - s(P.badge.inset)
-    const r = bh / 2
-    ctx.fillStyle = `rgba(0, 0, 0, ${P.badge.bg})`
-    ctx.beginPath()
-    ctx.moveTo(bx + r, by)
-    ctx.arcTo(bx + bw, by, bx + bw, by + bh, r)
-    ctx.arcTo(bx + bw, by + bh, bx, by + bh, r)
-    ctx.arcTo(bx, by + bh, bx, by, r)
-    ctx.arcTo(bx, by, bx + bw, by, r)
-    ctx.closePath()
-    ctx.fill()
+    chip(bx, by, bw, bh, pillPath(bx, by, bw, bh))
     ctx.drawImage(label, bx + padX, by + padY - o.t)
   }
   ctx.restore()

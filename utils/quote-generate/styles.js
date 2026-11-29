@@ -138,7 +138,18 @@ const glass = {
     cover: BLOCK_RADIUS // audio cover corner radius
   },
   album: { gap: 2, radius: 4 }, // mosaic: tile gap, inner (tile-to-tile) corner radius
-  badge: { padX: 8, padY: 4, bg: 0.62, inset: 8, play: 48 }, // media overlay chips on a solid dark pill
+  // Media overlay chips. Glass styles: clear glass over the media (blurred
+  // backdrop, dimmed toward `target` linear luminance, within dimMin…dimMax,
+  // lifted by up to `lift` white over dark media, specular edge); flat
+  // styles: a solid dark pill at `bg`.
+  badge: {
+    padX: 8,
+    padY: 4,
+    bg: 0.62,
+    inset: 8,
+    play: 48,
+    glass: { blur: 8, target: 0.1, dimMin: 0.1, dimMax: 0.62, lift: 0.22, edge: 0.75, edgeTop: 0.4, edgeBottom: 0.08 }
+  },
   tail: true,
   groupCorners: true,
   avatarAlign: 'bottom',
