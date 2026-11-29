@@ -143,7 +143,7 @@ function drawQuote (options) {
   const tailSize = avatar && P.tail ? s(P.tailSize) : 0
   const tailTop = P.avatarAlign === 'top'
 
-  let root = null
+  let root = null // the bubble box; media painters read its placed width
   let mediaNode = null
   let mediaCover = false // set below: the media fills a wider bubble by cropping
   if (mediaCanvas) {
@@ -155,12 +155,15 @@ function drawQuote (options) {
       mediaHeight = mediaCanvas.height * (maxMediaSize / mediaCanvas.width)
     }
     const mr = s(P.minRadius) // inset corners: concentric radius bottoms out at the floor
-    // The corner above the tail is square: the bubble is square there too,
-    // and a rounded media corner bares the tail under it.
+    // Resolved at paint time, once the bubble width is known:
+    // - a joint with the header/caption is square when the media spans the
+    //   bubble — a rounded one nicks the bubble's straight side;
+    // - the corner above the tail is square: the bubble is square there
+    //   too, and a rounded media corner bares the tail under it.
     const mediaRadius = (n) => {
       const ro = mediaOnly || isSticker ? s(P.radius * 0.6) : null
       if (isSticker || (mediaOnly && !tailSize)) return ro
-      const joint = mr
+      const joint = root && n.w >= root.w - 1 ? 0 : mr
       const r = {
         tl: ro !== null ? ro : flushTop ? radii.tl : joint,
         tr: ro !== null ? ro : flushTop ? radii.tr : joint,
