@@ -143,6 +143,7 @@ const glass = {
   groupCorners: true,
   avatarAlign: 'bottom',
   shadow: { color: 'rgba(0, 0, 0, 0.24)', blur: 6, y: 2 },
+  shadowLight: { color: 'rgba(0, 0, 0, 0.12)', blur: 6, y: 2 }, // light bubbles: the rim hairline holds the edge
   nameGradient: true,
   replyStyle: 'block',
   rich: RICH
@@ -164,6 +165,7 @@ const classic = {
   groupCorners: false,
   avatarAlign: 'top',
   shadow: null,
+  shadowLight: null,
   nameGradient: false,
   replyTextAlpha: 1,
   replyStyle: 'line',

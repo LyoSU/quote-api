@@ -275,7 +275,7 @@ function drawQuote (options) {
     if (P.glass) paintSheen(rect, n.h, lightFill)
     ctx.save()
     // A soft neutral drop shadow lifts the sticker off any chat wallpaper.
-    applyShadow(ctx, P, s)
+    applyShadow(ctx, P, s, lightFill)
     ctx.drawImage(rect, n.x - (rect._tailOffset || 0), n.y)
     ctx.restore()
   }
@@ -305,7 +305,7 @@ function drawQuote (options) {
             ? drawRoundRect(one, n.w, n.h, r, 0)
             : drawGradientRoundRect(one, two, n.w, n.h, r, 0)
           ctx.save()
-          applyShadow(ctx, P, s)
+          applyShadow(ctx, P, s, lightFill)
           ctx.drawImage(rect, n.x, n.y)
           ctx.restore()
           if (P.glass) {
@@ -433,12 +433,14 @@ function paintSheen (rect, h, light) {
   ctx.restore()
 }
 
-// Soft drop shadow (no-op for flat styles).
-function applyShadow (ctx, P, s) {
-  if (!P.shadow) return
-  ctx.shadowColor = P.shadow.color
-  ctx.shadowBlur = s(P.shadow.blur)
-  ctx.shadowOffsetY = s(P.shadow.y)
+// Soft drop shadow (no-op for flat styles). A light bubble takes the
+// lighter one: its edge is held by the rim's dark hairline already.
+function applyShadow (ctx, P, s, light = false) {
+  const sh = light && P.shadowLight ? P.shadowLight : P.shadow
+  if (!sh) return
+  ctx.shadowColor = sh.color
+  ctx.shadowBlur = s(sh.blur)
+  ctx.shadowOffsetY = s(sh.y)
 }
 
 // Crops an image/canvas to `aspect` (w/h), cover fit. Faces sit high in a
