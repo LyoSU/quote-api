@@ -44,7 +44,7 @@ module.exports = function typesCases ({ B, base, bgs }) {
     sticker: sticker('giftBox'),
     starCount: 50,
     text: 'З днем народження! Нехай усе вдається 🎉',
-    entities: [{ type: 'bold', offset: 0, length: 16 }]
+    entities: [{ type: 'bold', offset: 0, length: 17 }]
   }
   const uniqueA = {
     kind: 'unique',
