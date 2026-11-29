@@ -601,7 +601,7 @@ module.exports = async function generate (parm) {
     let totalMargin = 0
     for (let index = 0; index < pairs.length - 1; index++) {
       const grouped = pairs[index].message.chatId === pairs[index + 1].message.chatId
-      const m = (grouped ? 2 : 8) * scale - shadowOverlap
+      const m = (grouped ? 4 : 8) * scale - shadowOverlap
       margins.push(m)
       totalMargin += m
     }
