@@ -205,6 +205,7 @@ async function drawAlbum (items, { maxWidth, scale, style, telegram, download, s
     else if (o.it.type === 'animation' || o.it.type === 'gif') badge = { label: 'GIF' }
     if (badge) paintMediaBadges(ctx, t.x, t.y, t.w, t.h, badge, scale, style)
   })
+  canvas.partial = ok.length < list.length // some tile failed to load
   return canvas
 }
 

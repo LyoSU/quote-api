@@ -28,7 +28,7 @@ module.exports = async (method, parm) => {
     if (!methodResultCache) {
       methodResult = await methods[method](parm)
 
-      if (!methodResult.error) cache.set(cacheString, methodResult)
+      if (!methodResult.error && !methodResult.degraded) cache.set(cacheString, methodResult)
     } else {
       methodResult = methodResultCache
     }

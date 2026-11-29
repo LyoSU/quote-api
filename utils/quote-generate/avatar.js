@@ -186,6 +186,8 @@ async function resolveAvatarImage (user, telegram) {
       // 5 minutes) — only the fact, briefly, so the lookups aren't repeated.
       noPhotoCache.set(cacheKey, nameLetters)
       avatarImage = avatarImageLetters(nameLetters, avatarColor)
+      // The caller named a photo that could not be loaded (maybe transiently).
+      if (user.photo && (user.photo.url || user.photo.big_file_id)) avatarImage.photoFailed = true
     } catch (error) {
       console.warn('Failed to create letters avatar:', error.message)
       avatarImage = null
@@ -220,6 +222,7 @@ async function drawAvatar (user, telegram) {
       canvasCtx.drawImage(avatarImage, (srcW - side) / 2, (srcH - side) / 2, side, side, 0, 0, avatarSize, avatarSize)
       canvasCtx.restore()
 
+      canvas.photoFailed = !!avatarImage.photoFailed
       return canvas
     }
     console.warn('No avatar image available for user')

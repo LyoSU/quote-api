@@ -539,6 +539,7 @@ module.exports = async function generate (parm) {
           else console.warn('Failed to generate quote for message, skipping')
         }).catch((error) => {
           console.error('Error generating quote for message:', error.message)
+          quoteGenerate.degraded = true
         }).finally(() => {
           running--
           if (nextIndex >= validMessages.length && running === 0) resolve()
@@ -740,5 +741,7 @@ module.exports = async function generate (parm) {
   // whatever extension the URL asked for.
   const mime = type === 'quote' && format !== 'png' ? 'image/webp' : 'image/png'
 
-  return { image, type, width, height, ext, mime }
+  // `degraded`: a message, media or avatar failed (maybe transiently) — the
+  // dispatcher doesn't cache it, so a retry can come out whole.
+  return { image, type, width, height, ext, mime, degraded: quoteGenerate.degraded || undefined }
 }

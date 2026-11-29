@@ -80,6 +80,9 @@ class QuoteGenerate {
         })
       }
     }
+    // Set when a requested media/avatar failed to load: the render is still
+    // returned, but must not be cached as the real thing.
+    this.degraded = false
   }
 
   async generate (backgroundColorOne, backgroundColorTwo, message, width, height, scale, emojiBrand) {
@@ -249,8 +252,10 @@ class QuoteGenerate {
         })
         if (mediaCanvas) mediaType = 'album'
         else console.warn('Failed to download album, skipping')
+        if (!mediaCanvas || mediaCanvas.partial) this.degraded = true
       } catch (error) {
         console.warn('Error building album:', error.message)
+        this.degraded = true
       }
     } else if (message.media) {
       let media, type
@@ -290,6 +295,7 @@ class QuoteGenerate {
       } catch (error) {
         console.warn('Error downloading media image:', error.message)
       }
+      if (media && !mediaCanvas) this.degraded = true
     }
 
     // Caption width follows the media it sits under (same fit as the composer),
@@ -363,7 +369,9 @@ class QuoteGenerate {
     if (message.avatar && message.from) {
       try {
         avatarCanvas = await drawAvatar(message.from, this.telegram)
+        if (!avatarCanvas || avatarCanvas.photoFailed) this.degraded = true
       } catch (error) {
+        this.degraded = true
         console.warn('Error drawing avatar:', error.message)
         avatarCanvas = null
       }
