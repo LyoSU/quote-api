@@ -15,7 +15,8 @@ const cache = new LRU({
 })
 
 module.exports = async (method, parm) => {
-  if (methods[method]) {
+  // Own keys only: 'constructor', 'toString'… must not dispatch.
+  if (Object.prototype.hasOwnProperty.call(methods, method)) {
     let methodResult = {}
 
     let cacheString = crypto.createHash('md5').update(JSON.stringify({ method, parm })).digest('hex')
