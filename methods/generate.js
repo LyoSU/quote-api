@@ -602,6 +602,7 @@ module.exports = async function generate (parm) {
   }
 
   let quoteImage
+  let width, height // final dimensions, known without reopening the image
 
   let { type, format, ext } = parm
 
@@ -634,6 +635,8 @@ module.exports = async function generate (parm) {
     const imageSharp = canvasToSharp(canvasQuote)
       .resize({ width: outW, height: outH, fit: 'fill', kernel: 'lanczos3' })
       .extend({ bottom: downPadding, background: { r: 0, g: 0, b: 0, alpha: 0 } })
+    width = outW
+    height = outH + downPadding
 
     if (format === 'png') quoteImage = await imageSharp.png().toBuffer()
     else quoteImage = await imageSharp.webp({ lossless: true, force: true }).toBuffer()
@@ -672,7 +675,11 @@ module.exports = async function generate (parm) {
     canvasPicCtx.textBaseline = 'middle'
     canvasPicCtx.fillText('@QuotLyBot', canvasPic.width - margin, canvasPic.height - margin / 2)
 
-    quoteImage = await sharp(canvasPic.toBuffer()).png({ lossless: true, force: true }).toBuffer()
+    // One PNG encode, from the raw pixels (cairo's own PNG encode was decoded
+    // and encoded again by sharp).
+    quoteImage = await canvasToSharp(canvasPic).png({ lossless: true, force: true }).toBuffer()
+    width = canvasPic.width
+    height = canvasPic.height
   } else if (type === 'stories') {
     const canvasPic = createCanvas(720, 1280)
     const canvasPicCtx = canvasPic.getContext('2d')
@@ -694,12 +701,12 @@ module.exports = async function generate (parm) {
     const fitW = Math.max(1, Math.round(canvasQuote.width * fit))
     const fitH = Math.max(1, Math.round(canvasQuote.height * fit))
 
-    const resizedBuffer = await sharp(canvasQuote.toBuffer()).resize({
+    const resizedBuffer = await canvasToSharp(canvasQuote).resize({
       width: fitW,
       height: fitH,
       fit: 'fill',
       kernel: 'lanczos3'
-    }).toBuffer()
+    }).png({ compressionLevel: 0 }).toBuffer() // intermediate: decoded right below
     const drawSource = await loadImage(resizedBuffer)
 
     const imageX = Math.round((canvasPic.width - drawSource.width) / 2)
@@ -717,18 +724,11 @@ module.exports = async function generate (parm) {
     canvasPicCtx.textAlign = 'center'
     canvasPicCtx.fillText('@QuotLyBot', canvasPic.width / 2, canvasPic.height - 56)
 
-    quoteImage = await sharp(canvasPic.toBuffer()).png({ lossless: true, force: true }).toBuffer()
+    quoteImage = await canvasToSharp(canvasPic).png({ lossless: true, force: true }).toBuffer()
+    width = canvasPic.width
+    height = canvasPic.height
   } else {
     quoteImage = canvasQuote.toBuffer()
-  }
-
-  // Use sharp metadata only when we went through sharp pipeline, otherwise use canvas dimensions
-  let width, height
-  if (type === 'quote' || type === 'image' || type === 'stories') {
-    const imageMetadata = await sharp(quoteImage).metadata()
-    width = imageMetadata.width
-    height = imageMetadata.height
-  } else {
     width = canvasQuote.width
     height = canvasQuote.height
   }
