@@ -270,11 +270,10 @@ class QuoteGenerate {
       }
 
       try {
-        mediaCanvas = await downloadMediaImage(media, maxMediaSize, type, crop, this.telegram)
-        if (mediaCanvas && message.hasMediaSpoiler) {
-          // "Tap to reveal" media: veil it so nothing is recognizable.
-          mediaCanvas = await applySpoiler(mediaCanvas, scale)
-        }
+        const img = await downloadMediaImage(media, maxMediaSize, type, crop, this.telegram)
+        // "Tap to reveal" media: veil it so nothing is recognizable. Assigned
+        // only once the veil succeeds — a failed veil drops the media.
+        mediaCanvas = img && message.hasMediaSpoiler ? await applySpoiler(img, scale) : img
         if (mediaCanvas) {
           mediaType = message.mediaType
         } else {
