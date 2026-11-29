@@ -1,5 +1,13 @@
 module.exports = async (ctx, next) => {
-  ctx.props = Object.assign({}, ctx.query || {}, ctx.request.body || {})
+  // A JSON "__proto__" key is an own property; Object.assign would make it
+  // the props' prototype — read by the renderer but not by the
+  // JSON.stringify cache key, so one request could poison another's result.
+  ctx.props = {}
+  for (const src of [ctx.query || {}, ctx.request.body || {}]) {
+    for (const key of Object.keys(src)) {
+      if (key !== '__proto__') ctx.props[key] = src[key]
+    }
+  }
 
   try {
     await next()
