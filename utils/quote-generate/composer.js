@@ -7,7 +7,7 @@
 // themselves from children, and all distances are between visible bounds.
 
 const { createCanvas } = require('canvas')
-const { drawRoundRect, drawGradientRoundRect, roundImage, drawQuoteIcon, drawLabel, drawForwardLabel, setOptical } = require('./canvas-utils')
+const { drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawQuoteIcon, drawLabel, drawForwardLabel, setOptical } = require('./canvas-utils')
 const { paintMediaBadges } = require('./attachments')
 const { leaf, box, measure, place, render } = require('./layout-box')
 const { glass } = require('./styles')
@@ -252,20 +252,30 @@ function drawQuote (options) {
   }
   const tailSize = avatar && P.tail ? s(P.tailSize) : 0
 
+  const tailTop = P.avatarAlign === 'top'
+  const lightFill = background.textColor === '#000'
   const bubbleBg = (ctx, n) => {
     const one = background.colorOne
     const two = background.colorTwo
-    const glassLw = s(P.glass) // 0 → flat fill
-    const tailTop = P.avatarAlign === 'top'
     const rect = one === two
-      ? drawRoundRect(one, n.w, n.h, radii, tailSize, glassLw, tailTop)
-      : drawGradientRoundRect(one, two, n.w, n.h, radii, tailSize, glassLw, tailTop)
+      ? drawRoundRect(one, n.w, n.h, radii, tailSize, 0, tailTop)
+      : drawGradientRoundRect(one, two, n.w, n.h, radii, tailSize, 0, tailTop)
     ctx.save()
     // A soft neutral drop shadow lifts the sticker off any chat wallpaper.
     applyShadow(ctx, P, s)
     ctx.drawImage(rect, n.x - (rect._tailOffset || 0), n.y)
     ctx.restore()
   }
+  // The glass rim is the pane's own edge: painted over the content, so
+  // edge-to-edge media is lit by it too instead of cutting it off.
+  const bubbleRim = P.glass && !mediaOnly
+    ? (ctx, n) => {
+        ctx.save()
+        ctx.translate(n.x, n.y)
+        paintGlass(ctx, n.w, n.h, radii, tailSize, s(P.glass), tailTop, lightFill)
+        ctx.restore()
+      }
+    : null
 
   let root
   if (isSticker) {
@@ -280,12 +290,18 @@ function drawQuote (options) {
           const two = background.colorTwo
           const r = s(P.chipRadius)
           const rect = one === two
-            ? drawRoundRect(one, n.w, n.h, r, 0, s(P.glass))
-            : drawGradientRoundRect(one, two, n.w, n.h, r, 0, s(P.glass))
+            ? drawRoundRect(one, n.w, n.h, r, 0)
+            : drawGradientRoundRect(one, two, n.w, n.h, r, 0)
           ctx.save()
           applyShadow(ctx, P, s)
           ctx.drawImage(rect, n.x, n.y)
           ctx.restore()
+          if (P.glass) {
+            ctx.save()
+            ctx.translate(n.x, n.y)
+            paintGlass(ctx, n.w, n.h, r, 0, s(P.glass), false, lightFill)
+            ctx.restore()
+          }
         },
         children: [replyNode]
       })
@@ -298,6 +314,7 @@ function drawQuote (options) {
       pad: mediaOnly ? 0 : bubblePad,
       minW: mediaOnly ? 0 : s(P.minWidth),
       bg: bubbleBg,
+      fg: bubbleRim,
       children: textAbove
         ? [headerNode, forwardNode, replyNode, textNode, mediaNode]
         : [headerNode, forwardNode, replyNode, mediaNode, attachmentNode, textNode]

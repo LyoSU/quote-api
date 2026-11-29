@@ -55,27 +55,44 @@ function bubblePath (ctx, w, h, r, tailSize, tailTop = false) {
   ctx.closePath()
 }
 
-// Frosted-glass finish over the bubble fill: a hairline inner border plus a
-// light top edge that fades out — both clipped to the bubble path so they
-// follow the corners and the tail. `lw` is the hairline width in device px.
-function paintGlass (ctx, w, h, r, tailSize, lw, tailTop) {
+// Glass rim: how the edge of a pane catches light from above-left. Not an
+// outline — a faint even edge (so the bubble separates from a wallpaper of
+// the same tone), a thin specular lip that is brightest at the top-left
+// corner and dies within about one corner radius down the sides, and a
+// fainter counter-light along the bottom-right where the light exits.
+// Clipped to the bubble path, so it follows the corners and the tail. `lw`
+// is the rim width in device px; `light` = light fill, where a white edge
+// would vanish, so the even edge goes dark and the lip is dropped.
+function paintGlass (ctx, w, h, r, tailSize, lw, tailTop, light = false) {
+  const rr = typeof r === 'number' ? r : Math.max(r.tl, r.tr, r.br, r.bl)
+  const reach = Math.min(h / 2, rr * 1.2)
   ctx.save()
   bubblePath(ctx, w, h, r, tailSize, tailTop)
   ctx.clip()
-
-  // Uniform hairline border. Stroke is centered on the path; with the clip
-  // active only the inner half remains, so double the width.
+  // Stroke is centered on the path; the clip keeps the inner half.
   bubblePath(ctx, w, h, r, tailSize, tailTop)
-  ctx.lineWidth = lw * 2
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)'
-  ctx.stroke()
 
-  // Light top edge fading out by ~40% of the height.
-  const grad = ctx.createLinearGradient(0, 0, 0, h * 0.4)
-  grad.addColorStop(0, 'rgba(255, 255, 255, 0.22)')
-  grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
-  ctx.lineWidth = lw * 2.6
-  ctx.strokeStyle = grad
+  ctx.lineWidth = lw
+  ctx.strokeStyle = light ? 'rgba(0, 0, 0, 0.07)' : 'rgba(255, 255, 255, 0.06)'
+  ctx.stroke()
+  if (light) return ctx.restore()
+
+  // Falloff runs fast downward (over `reach`) and slowly sideways (over 3w):
+  // a linear gradient whose axis makes t = x / 3w + y / reach.
+  const lip = (x0, y0, sx, sy, a) => {
+    const p = 1 / (3 * w)
+    const q = 1 / reach
+    const k = p * p + q * q
+    const g = ctx.createLinearGradient(x0, y0, x0 + sx * p / k, y0 + sy * q / k)
+    g.addColorStop(0, `rgba(255, 255, 255, ${a})`)
+    g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+    return g
+  }
+  ctx.lineWidth = lw * 1.5
+  ctx.strokeStyle = lip(0, 0, 1, 1, 0.45)
+  ctx.stroke()
+  ctx.lineWidth = lw
+  ctx.strokeStyle = lip(w, h, -1, -1, 0.08)
   ctx.stroke()
   ctx.restore()
 }
@@ -292,4 +309,4 @@ function drawForwardLabel (text, fontSize, color, maxWidth) {
   return drawLabel(text, fontSize, color, { bold: true, maxWidth })
 }
 
-module.exports = { drawRoundRect, drawGradientRoundRect, roundImage, drawReplyLine, drawQuoteIcon, drawLabel, drawForwardLabel, inkBounds, capHeight, setOptical }
+module.exports = { drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawReplyLine, drawQuoteIcon, drawLabel, drawForwardLabel, inkBounds, capHeight, setOptical }
