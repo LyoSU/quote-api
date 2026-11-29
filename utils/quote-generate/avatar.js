@@ -54,7 +54,9 @@ function avatarImageLetters (letters, color) {
 }
 
 async function downloadAvatarImage (user, telegram) {
-  const key = !user.synthetic && user.id != null ? `id:${user.id}` : null
+  // `photo: false` — the caller says there is no photo to show (e.g. the user
+  // asked for privacy): initials only, never looked up, never shared via cache.
+  const key = !user.synthetic && user.photo !== false && user.id != null ? `id:${user.id}` : null
   if (key === null) return resolveAvatarImage(user, telegram)
   if (inFlight.has(key)) return inFlight.get(key)
   const p = resolveAvatarImage(user, telegram).finally(() => inFlight.delete(key))
@@ -88,6 +90,8 @@ async function resolveAvatarImage (user, telegram) {
   const avatarImageCached = avatarCache.get(imageKey)
   const nameIndex = user.id != null ? peerColorIndex(user.id) : 0
   const avatarColor = AVATAR_COLORS[nameIndex]
+
+  if (user.photo === false) return avatarImageLetters(nameLetters, avatarColor)
 
   if (avatarImageCached) {
     return avatarImageCached

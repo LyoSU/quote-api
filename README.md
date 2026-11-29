@@ -90,6 +90,7 @@ Content-Type: `application/json`
 |                      |                |          | - `name`: Alternative to first_name/last_name                                                            |
 |                      |                |          | - `username`: User's username                                                                            |
 |                      |                |          | - `photo.url` or `photo.big_file_id`: Avatar image                                                       |
+|                      |                |          | - `photo: false`: initials only, no avatar lookup                                                        |
 |                      |                |          | - `emoji_status`: Custom emoji status ID (optional)                                                      |
 | `text`               | string         | No       | Message text (up to 4096 characters).                                                                    |
 | `entities`           | array          | No       | Telegram text styles: `bold`, `italic`, `underline`, `strikethrough`, `code`, links, hashtags, etc.      |
