@@ -53,10 +53,16 @@ function avatarImageLetters (letters, color) {
   return canvas
 }
 
+function photoVersion (user) {
+  return user.photo && (user.photo.big_file_unique_id || user.photo.big_file_id || user.photo.url)
+}
+
 async function downloadAvatarImage (user, telegram) {
   // `photo: false` — the caller says there is no photo to show (e.g. the user
   // asked for privacy): initials only, never looked up, never shared via cache.
-  const key = !user.synthetic && user.photo !== false && user.id != null ? `id:${user.id}` : null
+  // Keyed by the photo version too, like the image cache: concurrent quotes
+  // with the old and the new picture must not share one download.
+  const key = !user.synthetic && user.photo !== false && user.id != null ? `id:${user.id}|${photoVersion(user) || ''}` : null
   if (key === null) return resolveAvatarImage(user, telegram)
   if (inFlight.has(key)) return inFlight.get(key)
   const p = resolveAvatarImage(user, telegram).finally(() => inFlight.delete(key))
@@ -85,7 +91,7 @@ async function resolveAvatarImage (user, telegram) {
   // The decoded image is keyed by the photo too: a new profile picture (a new
   // file id from the caller) must miss at once instead of showing the old one
   // until the entry expires.
-  const photoId = user.photo && (user.photo.big_file_unique_id || user.photo.big_file_id || user.photo.url)
+  const photoId = photoVersion(user)
   const imageKey = photoId ? `${cacheKey}|${photoId}` : cacheKey
   const avatarImageCached = avatarCache.get(imageKey)
   const nameIndex = user.id != null ? peerColorIndex(user.id) : 0
