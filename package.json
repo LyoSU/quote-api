@@ -26,7 +26,7 @@
   },
   "homepage": "https://github.com/LyoSU/quote-api#readme",
   "dependencies": {
-    "canvas": "^2.8.0",
+    "canvas": "^3.2.4",
     "dotenv": "^7.0.0",
     "emoji-db": "16.0.1",
     "koa": "^2.16.4",
