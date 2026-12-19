@@ -1,0 +1,31 @@
+# The museum builder (wrapped/server.cjs) next to the bot and the web app.
+# Internal: no published port. The bot and the web app reach it by name
+# (`http://wrapped:4890`) over the shared `quote-shared` network; both must be
+# attached to that network and have WRAPPED_API_URI set.
+services:
+  wrapped:
+    # One build at a time: a headless Chromium, node-canvas and numpy at their peak.
+    mem_limit: 3g
+    # Batch work: it must never take CPU from the renderer (4096) on the same host.
+    cpu_shares: 128
+    build:
+      context: .
+      dockerfile: Dockerfile.wrapped
+    restart: unless-stopped
+    # MONGO_URI (a read-only user is enough) and, optionally, WRAPPED_KEY.
+    env_file:
+      - .env.wrapped
+    volumes:
+      - wrapped-data:/data
+    networks:
+      quote-shared:
+        aliases:
+          - wrapped
+
+volumes:
+  wrapped-data:
+
+networks:
+  quote-shared:
+    name: quote-shared
+    external: true

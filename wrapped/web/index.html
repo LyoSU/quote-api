@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Музей чату</title>
+<style>html,body{margin:0;height:100%;background:#0e0b18}#m{position:fixed;inset:0}</style>
+<div id="m"></div>
+<script src="../gen/scene.js"></script>
+<script src="player.js"></script>
+<script>
+  // a page to try a museum on: index.html?d=../data/<name>/web/  (inside Telegram the haptics come from the Mini App bridge)
+  const tg = window.Telegram && Telegram.WebApp, d = new URLSearchParams(location.search).get('d') || '../data/chatB8/web/'
+  Museum.play(document.getElementById('m'), { base: d, assets: 'assets/', haptic: tg && ((k) => tg.HapticFeedback.impactOccurred(k)) }).then((p) => { window.player = p }, (e) => { document.body.textContent = e.message })
+</script>

@@ -1,0 +1,80 @@
+# The museum builder (wrapped/server.cjs): the renderer's image plus what a museum needs on top:
+# Chromium (the sprite sheet), Python with numpy and pillow (walls, sound) and the MongoDB driver
+# (it reads the bot's database). An internal service: never publish its port.
+FROM node:22-bookworm AS builder
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    g++ \
+    make \
+    python3 \
+    libcairo2-dev \
+    libpango1.0-dev \
+    libjpeg-dev \
+    libgif-dev \
+    librsvg2-dev \
+    libpixman-1-dev \
+    pkg-config \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY package*.json ./
+
+# The driver is the builder's alone, so it is not a dependency of the renderer.
+RUN npm ci --omit=dev && npm install --no-save mongodb@6.20.0
+
+FROM node:22-bookworm-slim
+
+WORKDIR /app
+
+ENV NODE_ENV=production
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    fonts-noto \
+    fonts-noto-cjk \
+    fonts-noto-extra \
+    fonts-noto-color-emoji \
+    fontconfig \
+    libcairo2 \
+    libpango-1.0-0 \
+    libpangocairo-1.0-0 \
+    libjpeg62-turbo \
+    libgif7 \
+    librsvg2-2 \
+    libpixman-1-0 \
+    libvips42 \
+    ffmpeg \
+    curl \
+    chromium \
+    python3-numpy \
+    python3-pil \
+    && rm -rf /var/lib/apt/lists/* \
+    && fc-cache -f
+
+# Chromium keeps a profile, so this user has a home.
+RUN groupadd -r nodejs && useradd -r -m -g nodejs nodejs
+
+COPY --from=builder /app/node_modules ./node_modules
+COPY --chown=nodejs:nodejs . .
+
+# The props every museum shares, packed once; museums and the baseline live on a volume.
+RUN node wrapped/pack.cjs assets && mkdir -p /data && chown nodejs:nodejs /data wrapped/web/assets
+VOLUME /data
+
+# No sandbox inside a container. The page Chromium renders is built here, its text is
+# escaped and its policy allows no script but its own (see gen/sheet.js).
+ENV CHROME_PATH=/usr/bin/chromium \
+    CHROME_FLAGS="--no-sandbox --disable-gpu --disable-dev-shm-usage" \
+    WRAPPED_DATA=/data/museums \
+    WRAPPED_BASE=/data/base.json \
+    PORT=4890
+
+USER nodejs
+
+EXPOSE 4890
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:4890/health || exit 1
+
+CMD ["node", "wrapped/server.cjs"]

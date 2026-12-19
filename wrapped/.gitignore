@@ -1,0 +1,5 @@
+# chat data and anything derived from private chats never goes into the repository
+data/
+base.json
+# built by `node pack.cjs assets` from assets/
+web/assets/
