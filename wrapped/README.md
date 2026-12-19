@@ -56,7 +56,7 @@ One build runs at a time and `WRAPPED_QUEUE` (20) more may wait; a caller that h
 
 Who may see a museum is decided by the callers. The bot (`/wrapped` in a group) asks for a build and posts `poster.jpg` with a button into the web app. The web app checks that the visitor is a member of the chat, then hands the player a folder URL signed for two hours and passes the files through.
 
-`Dockerfile.wrapped` (in the repository root) is the renderer's image plus Chromium, Python with numpy and pillow, and the MongoDB driver; `docker-compose.wrapped.yml` runs it on the bot's network with a volume for `/data`. The baseline (`base.json`) is not in the repository: the first start makes it (`char.cjs`, a sample of groups) and keeps it on the volume. The sprite sheet's page runs in Chromium without a sandbox there; its text is escaped and its content policy allows no script but its own.
+`Dockerfile.wrapped` (in the repository root) is the renderer's image plus Chromium, Python with numpy and pillow, and the MongoDB driver; `docker-compose.wrapped.yml` runs it on the bot's network with a volume for `/data`; `MONGO_URI` and `WRAPPED_KEY` come from the environment. The baseline (`base.json`) is not in the repository: the first start makes it (`char.cjs`, a sample of groups) and keeps it on the volume. The sprite sheet's page runs in Chromium without a sandbox there; its text is escaped and its content policy allows no script but its own.
 
 ## What adapts to the chat
 

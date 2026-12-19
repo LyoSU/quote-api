@@ -1,7 +1,8 @@
 # The museum builder (wrapped/server.cjs) next to the bot and the web app.
-# Internal: no published port. The bot and the web app reach it by name
-# (`http://wrapped:4890`) over the shared `quote-shared` network; both must be
-# attached to that network and have WRAPPED_API_URI set.
+# Internal: no published port and no domain. The bot reaches it by name
+# (`http://wrapped:4890`) over the shared `quote-shared` network. The web app is
+# not on that network: in Coolify, enable "Connect to predefined network" for
+# this resource so that it also joins the destination network the web app is on.
 services:
   wrapped:
     # One build at a time: a headless Chromium, node-canvas and numpy at their peak.
@@ -12,9 +13,11 @@ services:
       context: .
       dockerfile: Dockerfile.wrapped
     restart: unless-stopped
-    # MONGO_URI (a read-only user is enough) and, optionally, WRAPPED_KEY.
-    env_file:
-      - .env.wrapped
+    # Coolify lists these under Environment Variables. A read-only database user
+    # is enough. The key is what every caller sends in x-wrapped-key.
+    environment:
+      MONGO_URI: ${MONGO_URI}
+      WRAPPED_KEY: ${WRAPPED_KEY}
     volumes:
       - wrapped-data:/data
     networks:
