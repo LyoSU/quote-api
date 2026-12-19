@@ -62,7 +62,7 @@ withDb(async (db) => {
   const full = await db.collection('quotes').find({ _id: { $in: need.map((d) => new mongo.ObjectId(d._id)) } }, { projection: { local_id: 1, payload: 1 } }).toArray()
   const ppl = new Set([D.hero?.id, A, B].filter(Boolean)); full.forEach((d) => d.payload.messages.forEach((m) => { ppl.add(String(m.from?.id)); if (m.from?.username) R.uname[m.from.id] ||= m.from.username }))
   const grab = async (u, f) => { const old = `${dir}/ava/${f}.jpg`; if (fs.existsSync(old)) { const st = await sharp(old).stats(); if (st.channels.every((c) => c.stdev <= 3)) fs.renameSync(old, `${dir}/ava/${f}.flat`) } if (!u) return false; try { const r = await fetch(`https://t.me/i/userpic/320/${u}.jpg`, { signal: AbortSignal.timeout(9000) }); if (r.ok && (r.headers.get('content-type') || '').startsWith('image/')) { const b = Buffer.from(await r.arrayBuffer()); const st = await sharp(b).stats(); if (b.length > 400 && st.channels.some((c) => c.stdev > 3)) { fs.writeFileSync(`${dir}/ava/${f}.jpg`, b); return true } } } catch {} return false }
-  let got = 0; for (const id of ppl) if (await grab(R.uname[id], id)) got++
-  D.chatPhoto = await grab(R.username, 'chat'); console.log('photos', got, 'of', ppl.size, 'chat', D.chatPhoto)
+  const [chatPhoto, ...got] = await Promise.all([grab(R.username, 'chat'), ...[...ppl].map((id) => grab(R.uname[id], id))])
+  D.chatPhoto = chatPhoto; console.log('photos', got.filter(Boolean).length, 'of', ppl.size, 'chat', D.chatPhoto)
   fs.mkdirSync(dir + '/q', { recursive: true }); fs.writeFileSync(dir + '/data.json', JSON.stringify(D)); fs.writeFileSync(dir + '/pay.json', JSON.stringify(full.map((d) => ({ l: d.local_id, p: d.payload }))))
 })

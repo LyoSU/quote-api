@@ -65,7 +65,7 @@ VOLUME /data
 # No sandbox inside a container. The page Chromium renders is built here, its text is
 # escaped and its policy allows no script but its own (see gen/sheet.js).
 ENV CHROME_PATH=/usr/bin/chromium \
-    CHROME_FLAGS="--no-sandbox --disable-gpu --disable-dev-shm-usage" \
+    CHROME_FLAGS="--no-sandbox --disable-gpu --disable-software-rasterizer --disable-dev-shm-usage" \
     WRAPPED_DATA=/data/museums \
     WRAPPED_BASE=/data/base.json \
     PORT=4890

@@ -12,7 +12,7 @@ async function assets () {
 }
 async function chat (dir) {
   const out = path.join(dir, 'web'), S = JSON.parse(fs.readFileSync(dir + '/sheet.json')), has = (n) => !n || n === 4 || S.D.halls.includes(n); fs.mkdirSync(out, { recursive: true })
-  await sharp(dir + '/sheet.png', { limitInputPixels: false }).webp({ quality: 84, alphaQuality: 90, effort: 4 }).toFile(out + '/sheet.webp')
+  await sharp(dir + '/sheet.png', { limitInputPixels: false }).webp({ quality: 84, alphaQuality: 90, effort: 2 }).toFile(out + '/sheet.webp') // effort 4 took four times as long for 6% fewer bytes
   for (let n = 0; n < 9; n++) if (has(n)) await sharp(`${dir}/room_${n}.jpg`).resize(720, 1280).jpeg({ quality: 80, mozjpeg: true }).toFile(`${out}/room_${n}.jpg`)
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', dir + '/sound.wav', '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', out + '/sound.m4a'])
   fs.copyFileSync(dir + '/poster.jpg', out + '/poster.jpg')

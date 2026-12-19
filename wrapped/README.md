@@ -15,14 +15,13 @@ node curate.cjs data/<name>            # what hangs in which hall     -> data.js
 node draw.cjs data/<name>              # stickers via this renderer   -> q/*.png
 python3 paint.py data/<name>           # walls in the chat's colours  -> room_N.jpg
 node gen/sheet.js data/<name>          # all sprites on one sheet     -> sheet.png, sheet.json
-node gen/museum.js data/<name> cues    # what is heard and when       -> cues.json
-node gen/museum.js data/<name> poster  # what the bot posts           -> poster.jpg (1280x853)
+node gen/museum.js data/<name> poster cues  # what the bot posts, what is heard and when -> poster.jpg (1280x853), cues.json
 python3 sound.py data/<name>           # the soundtrack               -> sound.wav
 node pack.cjs data/<name>              # what a phone downloads       -> web/
 node gen/museum.js data/<name>         # only if a file is wanted     -> museum.mp4
 ```
 
-`./build.sh data/<name>` runs everything after `recap.cjs` except the video; `./build.sh data/<name> film` renders the video too. `gen/museum.js <dir> halls` writes one still per hall (`node strip.cjs <dir>` joins them into `strip.jpg`), `stills t…` and `big t…` write frames at the given seconds, `times` prints the schedule.
+`./build.sh data/<name>` runs everything after `recap.cjs` except the video; `./build.sh data/<name> film` renders the video too. The stickers and the walls are made side by side, and the poster comes before the sound and the packing: `./build.sh <dir> first` stops at the poster, `./build.sh <dir> rest` goes on from there. `gen/museum.js <dir> halls` writes one still per hall (`node strip.cjs <dir>` joins them into `strip.jpg`), `stills t…` and `big t…` write frames at the given seconds, `times` prints the schedule.
 
 `data/` and `base.json` are git-ignored: they hold chat content or numbers derived from private chats. `node char.cjs` rebuilds `base.json` (the baseline a chat is compared against) from a random sample of groups. `node pick.cjs` lists random chats with enough quotes. `node anon.cjs <src> <dst> <title>` makes a copy with invented names and no photos, the only form that may be shown outside.
 
@@ -35,7 +34,7 @@ node pack.cjs assets                   # once: the shared props as WebP -> web/a
 python3 -m http.server 8765            # then open http://localhost:8765/web/index.html?d=../data/<name>/web/
 ```
 
-A chat's `web/` folder is about 1.4 MB: `sheet.webp` (every sprite), the walls of its halls at 720x1280, `sound.m4a`, `museum.json` (the sheet's map and the cues), `poster.jpg`, and `q/` with the quotes that open large, fetched only when touched. Building it costs about 10 CPU-seconds; the video costs about 60, most of it frames and encoding, which here the phone does instead.
+A chat's `web/` folder is about 1.4 MB: `sheet.webp` (every sprite), the walls of its halls at 720x1280, `sound.m4a`, `museum.json` (the sheet's map and the cues), `poster.jpg`, and `q/` with the quotes that open large, fetched only when touched. Building it costs about 20 CPU-seconds, and the poster is there after the first half; the video costs about 60, most of it frames and encoding, which here the phone does instead.
 
 The player (`Museum.play(el, { base, assets, haptic })`) waits behind the doors for the first tap, since a browser lets sound start only from one. The soundtrack is its clock and the picture is drawn for whatever moment the sound has reached, so the two cannot part. A tap on the right or left edge walks to the next hall or back, a tap elsewhere stops the film, holding a finger down makes it wait, dragging winds it. A tap on a framed quote of the wall or of the main exhibit opens it large; any other work swings on its nail. The bar on top has a segment per hall. Heavy cues (the rope dropping, a sticker landing, the till) reach `haptic`, which the page wires to Telegram's `HapticFeedback`.
 
@@ -48,13 +47,14 @@ For the phone's sake: sprites and props become `ImageBitmap`s (a browser draws a
 | | |
 |---|---|
 | `POST /museums/<chat id>` | builds, unless a build younger than `WRAPPED_TTL_H` (24) exists; answers `{ v, builtAt }`, or `404 no_group`, `422 too_little`, `503 busy` |
+| `POST /museums/<chat id>?wait=poster` | the same build, answered with `{ v }` as soon as its `poster.jpg` can be fetched; the other files of `<v>` follow |
 | `GET /museums/<chat id>/<v>/<file>` | a file of that build |
 | `GET /static/<file>` | `scene.js`, `player.js`, `assets/*.webp`: the player always comes from the builder that made the files |
 | `GET /health` | |
 
-One build runs at a time and `WRAPPED_QUEUE` (20) more may wait; a caller that hangs up does not stop its build, the next request for that chat joins it. A build that fails leaves the previous one in place. Only `web/` is kept (about 1.5 MB a chat) under `WRAPPED_DATA`; nothing the scripts print reaches the log, since they print names and quotes. With `WRAPPED_KEY` set, every request must carry it in `x-wrapped-key`.
+One build runs at a time and `WRAPPED_QUEUE` (20) more may wait; a caller that hangs up does not stop its build, the next request for that chat joins it. A build that fails leaves the previous one in place and takes its own poster back. A script that runs over five minutes is killed with everything it started. Only `web/` is kept (about 1.5 MB a chat) under `WRAPPED_DATA`; nothing the scripts print reaches the log, since they print names and quotes. With `WRAPPED_KEY` set, every request must carry it in `x-wrapped-key`.
 
-Who may see a museum is decided by the callers. The bot (`/wrapped` in a group) asks for a build and posts `poster.jpg` with a button into the web app. The web app checks that the visitor is a member of the chat, then hands the player a folder URL signed for two hours and passes the files through.
+Who may see a museum is decided by the callers. The bot (`/wrapped` in a group) asks for a build, posts `poster.jpg` as soon as it exists, with a button into the web app, and the halls are finished meanwhile. The web app checks that the visitor is a member of the chat, then hands the player a folder URL signed for two hours and passes the files through.
 
 `Dockerfile.wrapped` (in the repository root) is the renderer's image plus Chromium, Python with numpy and pillow, and the MongoDB driver; `docker-compose.wrapped.yml` runs it on the bot's network with a volume for `/data`; `MONGO_URI` and `WRAPPED_KEY` come from the environment. The baseline (`base.json`) is not in the repository: the first start makes it (`char.cjs`, a sample of groups) and keeps it on the volume. The sprite sheet's page runs in Chromium without a sandbox there; its text is escaped and its content policy allows no script but its own.
 
