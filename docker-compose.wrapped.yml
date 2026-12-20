@@ -7,8 +7,11 @@ services:
   wrapped:
     # One build at a time: a headless Chromium, node-canvas and numpy at their peak.
     mem_limit: 3g
-    # Batch work: it must never take CPU from the renderer (4096) on the same host.
-    cpu_shares: 128
+    # People wait for the poster, so a build gets real CPU: at 128 shares on the busy
+    # host it had a quarter of a core and took 90 s instead of 20. Still half the
+    # renderer's weight (4096), and never more than two cores.
+    cpu_shares: 2048
+    cpus: 2
     build:
       context: .
       dockerfile: Dockerfile.wrapped
