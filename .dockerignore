@@ -46,8 +46,3 @@ nginx*.conf
 .eslintrc*
 .editorconfig
 .github
-
-# Wrapped: chat data and the baseline derived from it stay out of every image; the shared props are packed during the build
-wrapped/data
-wrapped/base.json
-wrapped/web/assets
