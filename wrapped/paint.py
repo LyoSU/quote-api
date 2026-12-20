@@ -37,6 +37,7 @@ sx=xx-.5*(yy-170); sun=(yy>170)&(yy<830)&(sx>190)&(sx<590)&(abs(sx-390)>9)&(abs(
 floor=np.asarray(Image.open(here+'/assets/concrete.jpg').convert('RGB').resize((1080,1920-e),Image.LANCZOS)).astype(float)   # a white cube stands on polished concrete, photographed with the shadow gap under its wall
 ry=(yy-1750)/100; band=abs(ry)<1; rug=np.zeros((1920,1080,3)); rug[1650:1850]=np.tile(np.asarray(Image.open(here+'/assets/runner.jpg').convert('RGB')).astype(float),(1,2,1))[:,:1080]   # a photographed runner down every hall, flattened the way the floor is; its tile is 575 wide, half the step between halls, so the pattern never breaks
 for n,(rgb,lo) in cols.items():
+    if n not in (0,4,*D['halls']): continue   # only the halls this museum has, and the two every museum borrows from
     o=rgb[None,None]*(lo+(1.04-lo)*k0)[...,None]+tex[...,None]; out=a*(.45 if n==4 else 1)
     dk=.45 if n==4 else 1
     if style=='flat' and n!=4 and n!=7: o=o*paper[...,None]

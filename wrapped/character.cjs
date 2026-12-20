@@ -26,8 +26,8 @@ module.exports = (S, names, RUDE, L = { known: true, code: 'uk' }) => {
   const topic = TOPIC.filter((k) => pct[k] >= .8).sort((a, b) => pct[b] - pct[a])[0]
   const kind = Object.entries(KIND).filter(([k, v]) => k !== topic && v[+(pct[k] > .5)] && Math.abs(pct[k] - .5) >= .35).sort((a, b) => Math.abs(pct[b[0]] - .5) - Math.abs(pct[a[0]] - .5))[0]
   const museum = { small: S.length < 20, kind: kind && kind[1][+(pct[kind[0]] > .5)], topic }
-  const no = new Set(names.flatMap((n) => words(String(n)))), cnt = {}
+  const no = new Set(names.flatMap((n) => words(String(n)))), cnt = Object.create(null) // no prototype: 'constructor' is a word people say
   S.forEach((d) => { const seen = new Set(); d.m.forEach((m) => new Set(words(m.t)).forEach((w) => { if (no.has(w) || RUDE.test(w)) return; const c = (cnt[w] ||= { n: 0, who: new Set() }); if (!seen.has(w)) { seen.add(w); c.n++ } c.who.add(m.n || d.a[0]) })) })
-  const ws = Object.entries(cnt).filter(([, o]) => o.n >= 4 && o.who.size >= 3).map(([w, o]) => ({ w, n: o.n, who: o.who.size, v: o.who.size * Math.log((docs + 1) / ((df[w] || 0) + .5)) })).sort((a, b) => b.v - a.v)
+  const ws = Object.entries(cnt).filter(([, o]) => o.n >= 4 && o.who.size >= 3).map(([w, o]) => ({ w, n: o.n, who: o.who.size, v: o.who.size * Math.log((docs + 1) / ((Object.hasOwn(df, w) ? df[w] : 0) + .5)) })).sort((a, b) => b.v - a.v)
   return { museum, pct, word: L.known ? ws[0] : undefined, words: ws.slice(0, 6).map((x) => `${x.w} ${x.n}/${x.who}`), has: (d, w) => words(d.t).includes(w) } }
 module.exports.lang = lang

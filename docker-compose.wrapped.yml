@@ -16,6 +16,8 @@ services:
       context: .
       dockerfile: Dockerfile.wrapped
     restart: unless-stopped
+    # Passes the stop signal on (a deploy need not wait to kill it) and buries stray processes.
+    init: true
     # Coolify lists these under Environment Variables. A read-only database user
     # is enough. The key is what every caller sends in x-wrapped-key.
     environment:

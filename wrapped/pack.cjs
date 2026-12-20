@@ -18,7 +18,10 @@ async function chat (dir) {
   fs.copyFileSync(dir + '/poster.jpg', out + '/poster.jpg')
   const open = Object.fromEntries([...S.D.wall.map((n, i) => ['w' + i, n]), ['h5f', S.D.best.l]].filter(([id, n]) => S.items.some((i) => i.id === id) && fs.existsSync(`${dir}/q/${n}.png`))); fs.mkdirSync(out + '/q', { recursive: true })
   for (const n of new Set(Object.values(open))) await sharp(`${dir}/q/${n}.png`).webp({ quality: 88, alphaQuality: 95 }).toFile(`${out}/q/${n}.webp`)
-  fs.writeFileSync(out + '/museum.json', JSON.stringify({ v: 1, sheet: S, props: props(), open, cues: JSON.parse(fs.readFileSync(dir + '/cues.json')).cues.filter((c) => c.s !== 'tone' && c.s !== 'walk').map(({ t, s }) => [t, s]) }))
+  // the halls are already pictures: of what is known about the chat a phone gets only what the scene reads, no ids and no names
+  const { halls, style, night, light, locale, ink, wallMode, pair, peak, row, word, best } = S.D
+  const D = { halls, style, night, light, locale, ink, wallMode, pair: pair && { duel: pair.duel, back: pair.back }, peak: { n: peak.n }, row: row && { up: row.up, down: row.down }, word: word && { q: word.q }, best: { up: best.up } }
+  fs.writeFileSync(out + '/museum.json', JSON.stringify({ v: 1, sheet: { ...S, D }, props: props(), open, cues: JSON.parse(fs.readFileSync(dir + '/cues.json')).cues.filter((c) => c.s !== 'tone' && c.s !== 'walk').map(({ t, s }) => [t, s]) }))
   const f = fs.readdirSync(out).filter((n) => n !== 'q'); console.log(fs.readdirSync(out + '/q').length, 'quotes to open,',f.map((n) => `${n} ${kb(out + '/' + n)}`).join(', '), '| total', f.reduce((a, n) => a + kb(out + '/' + n), 0), 'KB')
 }
 ;(process.argv[2] === 'assets' ? assets() : chat(path.resolve(process.argv[2]))).catch((e) => { console.error(e.message); process.exit(1) })

@@ -3,7 +3,7 @@
 // S is sheet.json. env: createCanvas(w, h), loadImage(src), and asset(name) / file(name), which turn a shared prop and a file of this chat into what loadImage takes;
 // still(canvas), if given, turns a finished canvas into whatever the platform draws fastest (a browser draws small canvases slowly, bitmaps fast).
 ;(function (root, make) { if (typeof module === 'object' && module.exports) module.exports = make; else root.Museum = make })(typeof self !== 'undefined' ? self : this, async function Museum (S, { createCanvas, loadImage, asset, file, still = (c) => c }) {
-const X = S.D, NW = S.items.filter((i) => /^w\d/.test(i.id)).length, SEQ = X.halls, has = (h) => SEQ.includes(h), pos = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((h) => SEQ.indexOf(h)), WM = X.wallMode || 'burst', ST = X.style || 'classic', NT = (S.kOf || []).length, NV = X.best.up, K = 2 / 3, W = 1080, H = 1920, GAP = 70, STEP = W + GAP, FPS = 30
+const X = S.D, NW = S.items.filter((i) => /^w\d/.test(i.id)).length, SEQ = X.halls, has = (h) => SEQ.includes(h), pos = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((h) => SEQ.indexOf(h)), WM = X.wallMode || 'burst', ST = X.style || 'classic', NT = (S.kOf || []).length, NV = Math.min(18, X.best.up), K = 2 / 3, W = 1080, H = 1920, GAP = 70, STEP = W + GAP, FPS = 30
 const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), P = (u, a, d) => cl((u - a) / d)
 const out = (p) => 1 - (1 - p) ** 3, io = (p) => (p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2)
 const back = (p) => 1 + 2.7 * (p - 1) ** 3 + 1.7 * (p - 1) ** 2
@@ -18,7 +18,7 @@ const DARK = arr[4] - MV[SEQ[pos[4] - 1]], LEAP = dep[4] - .5, LAND = arr[5] + .
 // hall 2, three ways. burst: frames are hammered up faster and faster. calendar: one a beat, in order. chamber: three, slowly.
 const hit = WM === 'burst' ? Array.from({ length: NW }, (_, i) => .1 + 2.15 * (1 - (1 - i / Math.max(1, NW - 1)) ** 1.75) * .92) : WM === 'calendar' ? Array.from({ length: NW }, (_, i) => .3 + (i - 2) * .27) : [0, .55, 1.35]
 hit[0] = -.75; if (WM !== 'chamber') hit[1] = -.1
-// hall 4: thirteen threads, hall 5: thirteen votes
+// hall 4: the threads, hall 5: a flash for every vote, eighteen at most: more than that is noise (the label tells the real number)
 const thr = Array.from({ length: NT }, (_, i) => i ? .62 + 1.3 * (i / Math.max(1, NT - 1)) ** .85 : .35), vote = Array.from({ length: NV }, (_, i) => 1.95 + 1.3 * (i / Math.max(1, NV - 1)) ** .8)
   let sheet = await loadImage(file('sheet.png')); const spr = {}
   for (const i of S.items) { const c = createCanvas(i.cw * K, i.ch * K); c.getContext('2d').drawImage(sheet, -i.sx * K, -i.sy * K); spr[i.id] = { ...i, c: await still(c) } }
@@ -208,7 +208,7 @@ const thr = Array.from({ length: NT }, (_, i) => i ? .62 + 1.3 * (i / Math.max(1
     g.save(); g.translate(-cam, 0)
     if (ST === 'classic' && t < arr[1] + .3) { // 1. the velvet rope is unhooked and we walk past the posts
       const o = t - OPEN; g.save(); g.translate(-cam * .5, 0); {
-        g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 13; g.shadowOffsetY = 9; for (const [x, b] of [[0, 0], [919, 826]]) { g.drawImage(ropeImg, x, 0, 121, 345, 30 + x * rope.f, 1245, 121 * rope.f, 345 * rope.f); g.drawImage(ropeImg, b, 343, 214, 267, 30 + b * rope.f, 1245 + 343 * rope.f, 214 * rope.f, 267 * rope.f) } // the pole is cut narrow to leave the photographed rope out, the foot below it is taken whole; g.restore()
+        g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 13; g.shadowOffsetY = 9; for (const [x, b] of [[0, 0], [919, 826]]) { g.drawImage(ropeImg, x, 0, 121, 345, 30 + x * rope.f, 1245, 121 * rope.f, 345 * rope.f); g.drawImage(ropeImg, b, 343, 214, 267, 30 + b * rope.f, 1245 + 343 * rope.f, 214 * rope.f, 267 * rope.f) } g.restore() // the pole is cut narrow to leave the photographed rope out, the foot below it is taken whole
         ropeAt(Math.max(0, o)) } g.restore() }
     const Y0 = dep[2] - .55, Y1 = arr[3] + .1; if (has(2) && has(3) && t > Y0 && t < Y1 + .45) { // 3. a thread pulled out of the velvet becomes the first of the series
       const n = yarn.length - 1, head = io(P(t, Y0, Y1 - Y0)) * .55 + P(t, Y0, Y1 - Y0) * .45, tail = cl((t - Y0 - .75) / (Y1 + .4 - Y0 - .75)) ** 1.5, l = yarn.slice(Math.floor(tail * n), Math.ceil(head * n) + 1)

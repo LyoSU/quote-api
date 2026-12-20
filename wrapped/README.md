@@ -52,7 +52,7 @@ For the phone's sake: sprites and props become `ImageBitmap`s (a browser draws a
 | `GET /static/<file>` | `scene.js`, `player.js`, `assets/*.webp`: the player always comes from the builder that made the files |
 | `GET /health` | |
 
-One build runs at a time and `WRAPPED_QUEUE` (20) more may wait; a caller that hangs up does not stop its build, the next request for that chat joins it. A build that fails leaves the previous one in place and takes its own poster back. A script that runs over five minutes is killed with everything it started. Only `web/` is kept (about 1.5 MB a chat) under `WRAPPED_DATA`; nothing the scripts print reaches the log, since they print names and quotes. With `WRAPPED_KEY` set, every request must carry it in `x-wrapped-key`.
+One build runs at a time and `WRAPPED_QUEUE` (8, the running one included) are taken in: what fits into the 280 seconds the bot waits. A museum nobody has asked for in `WRAPPED_KEEP_D` (3) days is deleted; a caller that hangs up does not stop its build, the next request for that chat joins it. A build that fails leaves the previous one in place and takes its own poster back. A script that runs over five minutes is killed with everything it started. Only `web/` is kept (about 1.5 MB a chat) under `WRAPPED_DATA`; nothing the scripts print reaches the log, since they print names and quotes. With `WRAPPED_KEY` set, every request must carry it in `x-wrapped-key`.
 
 Who may see a museum is decided by the callers. The bot (`/wrapped` in a group) asks for a build, posts `poster.jpg` as soon as it exists, with a button into the web app, and the halls are finished meanwhile. The web app checks that the visitor is a member of the chat, then hands the player a folder URL signed for two hours and passes the files through.
 
@@ -87,9 +87,9 @@ Captions live in `gen/i18n.js` (uk, ru, en), one key per line, ready to become F
 
 ## Not done
 
-- Sprites are rendered by headless Chrome and walls by Python; both have to move to node-canvas before this can run in the container.
-- No endpoint, no `/wrapped` command, no route in the web app. Choosing the content (`recap`, `curate`, `character`, `i18n`) belongs in quote-bot, drawing (`sheet`, `museum`, `paint`, `pack`) here, the player in quotly-webapp.
-- The web folder of a private chat must be served only to its members: check `initData` and `getChatMember` before handing out its address, or a link leaks the chat's quotes.
+- Captions need Google Fonts at build time; the two faces should be in the image.
+- A quote forgotten, or an author who turned privacy on, stays in a museum already built until it is built again (`WRAPPED_TTL_H`).
+- The web app checks membership when it hands out a museum's address, not for every file: the signed address works for whoever has it until it expires.
 - The live museum was tried in desktop Chrome only (phone-sized, CPU slowed four times: 60 frames a second in all five styles). Not tried on a real phone, in Safari, or inside Telegram's webview.
 - 16 of the bot's 19 locales have no captions. The word of the year exists only for uk, ru and en chats.
 - The baseline is 27 chats. The word filter still lets rough quotes through.
