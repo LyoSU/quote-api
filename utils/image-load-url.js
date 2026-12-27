@@ -173,6 +173,27 @@ async function fitDecodedSize (buffer) {
     .catch(() => { throw new Error(`Image too large to decode (${meta.width}x${meta.height})`) })
 }
 
-module.exports = (url, filter = false) => doRequest(url, filter, 0).then(fitDecodedSize)
+function decodeDataUrl (url) {
+  const m = /^data:image\/[a-z0-9.+-]+;base64,([A-Za-z0-9+/=]+)$/i.exec(url)
+  if (!m) return null
+  const buf = Buffer.from(m[1], 'base64')
+  if (buf.length > MAX_RESPONSE_BYTES) {
+    throw new Error(`Data URL exceeded ${MAX_RESPONSE_BYTES} bytes`)
+  }
+  return buf
+}
+
+module.exports = (url, filter = false) => {
+  if (typeof url === 'string' && url.startsWith('data:')) {
+    try {
+      const buf = decodeDataUrl(url)
+      if (!buf) return Promise.reject(new Error('Unsupported data URL'))
+      return fitDecodedSize(buf)
+    } catch (err) {
+      return Promise.reject(err)
+    }
+  }
+  return doRequest(url, filter, 0).then(fitDecodedSize)
+}
 module.exports.fitDecodedSize = fitDecodedSize
 module.exports.isPrivateIp = isPrivateIp
