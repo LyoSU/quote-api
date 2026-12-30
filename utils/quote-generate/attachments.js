@@ -11,6 +11,7 @@ const sharp = require('sharp')
 const { drawLabel, setOptical } = require('./canvas-utils')
 const { glass } = require('./styles')
 const { fontFamily } = require('./constants')
+const { glyphOn } = require('./color')
 const { getMeasureCtx } = require('./text-prepare')
 
 // Official Material Design icons (Apache-2.0), vendored as-is from
@@ -60,8 +61,31 @@ function paintIcon (ctx, name, x, y, size, fallback) {
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(icons[name], x, y, size, size)
   } else {
-    fallback()
+    fallback(ctx)
   }
+}
+
+// Lead-in of a row: a solid accent disc with an icon of `share` its size —
+// white, or dark on an accent too light for white (pastel names, yellow).
+function drawDisc (d, accent, name, share, fallback) {
+  const glyph = createCanvas(d, d)
+  const gctx = glyph.getContext('2d')
+  const size = d * share
+  paintIcon(gctx, name, (d - size) / 2, (d - size) / 2, size, fallback)
+  const color = glyphOn(accent)
+  if (color !== '#ffffff') {
+    gctx.globalCompositeOperation = 'source-in'
+    gctx.fillStyle = color
+    gctx.fillRect(0, 0, d, d)
+  }
+  const canvas = createCanvas(d, d)
+  const ctx = canvas.getContext('2d')
+  ctx.fillStyle = accent
+  ctx.beginPath()
+  ctx.arc(d / 2, d / 2, d / 2, 0, Math.PI * 2)
+  ctx.fill()
+  ctx.drawImage(glyph, 0, 0)
+  return canvas
 }
 
 // Row tokens live in styles.js (glass.row, fonts.micro); same geometry for every style.
@@ -91,14 +115,7 @@ function formatFileSize (bytes) {
 
 // Solid disc with a white play icon — the voice row lead-in.
 function drawPlayDisc (d, accent) {
-  const canvas = createCanvas(d, d)
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.arc(d / 2, d / 2, d / 2, 0, Math.PI * 2)
-  ctx.fill()
-  const size = d * 0.62
-  paintIcon(ctx, 'play', (d - size) / 2, (d - size) / 2, size, () => {
+  return drawDisc(d, accent, 'play', 0.62, (ctx) => {
     // Triangle fallback: optical center sits slightly right of geometric.
     const r = d * 0.22
     const cx = d * 0.54
@@ -111,19 +128,11 @@ function drawPlayDisc (d, accent) {
     ctx.closePath()
     ctx.fill()
   })
-  return canvas
 }
 
 // Solid disc with a white file icon — the document lead-in.
 function drawFileDisc (d, accent) {
-  const canvas = createCanvas(d, d)
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.arc(d / 2, d / 2, d / 2, 0, Math.PI * 2)
-  ctx.fill()
-  const size = d * 0.55
-  paintIcon(ctx, 'file', (d - size) / 2, (d - size) / 2, size, () => {
+  return drawDisc(d, accent, 'file', 0.55, (ctx) => {
     // Page-with-folded-corner fallback
     const w = d * 0.34
     const h = d * 0.44
@@ -147,19 +156,11 @@ function drawFileDisc (d, accent) {
     ctx.closePath()
     ctx.fill()
   })
-  return canvas
 }
 
 // Disc with a white music note icon — audio fallback cover.
 function drawNoteDisc (d, accent) {
-  const canvas = createCanvas(d, d)
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = accent
-  ctx.beginPath()
-  ctx.arc(d / 2, d / 2, d / 2, 0, Math.PI * 2)
-  ctx.fill()
-  const size = d * 0.55
-  paintIcon(ctx, 'note', (d - size) / 2, (d - size) / 2, size, () => {
+  return drawDisc(d, accent, 'note', 0.55, (ctx) => {
     // Geometric eighth-note fallback (no font dependency)
     ctx.fillStyle = '#fff'
     const headR = d * 0.09
@@ -178,7 +179,6 @@ function drawNoteDisc (d, accent) {
     ctx.closePath()
     ctx.fill()
   })
-  return canvas
 }
 
 // Resamples a Telegram waveform (values 0..31) to `n` buckets by averaging.

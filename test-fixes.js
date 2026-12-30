@@ -46,7 +46,7 @@ async function main () {
   //    (avatar 50 + gap 10)·s + (rowW + 2·padX 16·s) + shadowPad 12·s,
   //    where rowW comes from the same drawVoiceRow inputs.
   const { drawVoiceRow } = require('./utils/quote-generate/attachments')
-  const { NAME_COLORS_DARK } = require('./utils/quote-generate/constants')
+  const { DARK } = require('./utils/quote-generate/accent-colors')
   const waveform = Array.from({ length: 60 }, (_, i) => (i * 7) % 32)
   const qg = new QuoteGenerate('0:x')
   const voice = await qg.generate('#1b1429', '#1b1429', {
@@ -54,8 +54,8 @@ async function main () {
     voice: { waveform, duration: 42 },
     avatar: false
   }, 512, 512, scale, 'apple')
-  // from.id=1 → NAME_COLORS_DARK[1]; dark background → textColor #fff
-  const row = drawVoiceRow(waveform, 42, NAME_COLORS_DARK[1], '#fff', scale, 512 * scale * 2 / 3)
+  // from.id=1 → DARK[1]; dark background → textColor #fff
+  const row = drawVoiceRow(waveform, 42, DARK[1][0], '#fff', scale, 512 * scale * 2 / 3)
   assert.ok(row.width <= Math.ceil(512 * scale * 2 / 3), `voice row ${row.width} exceeds ⅔ cap`)
   const expectedW = (50 + 10) * scale + (row.width + 2 * 16 * scale) + 12 * scale
   assert.ok(Math.abs(voice.width - expectedW) <= 2,

@@ -309,4 +309,12 @@ function drawForwardLabel (text, fontSize, color, maxWidth) {
   return drawLabel(text, fontSize, color, { bold: true, maxWidth })
 }
 
-module.exports = { drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawReplyLine, drawQuoteIcon, drawLabel, drawForwardLabel, inkBounds, capHeight, setOptical }
+function applyShadow (ctx, P, s, light = false) {
+  const sh = light && P.shadowLight ? P.shadowLight : P.shadow
+  if (!sh) return
+  ctx.shadowColor = sh.color
+  ctx.shadowBlur = s(sh.blur)
+  ctx.shadowOffsetY = s(sh.y)
+}
+
+module.exports = { applyShadow, drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawReplyLine, drawQuoteIcon, drawLabel, drawForwardLabel, inkBounds, capHeight, setOptical }

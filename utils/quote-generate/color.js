@@ -189,35 +189,116 @@ function contrastRatio (a, b) {
  * every color toward mid brightness, which made names paler on white.)
  */
 function ensureContrast (fg, backgrounds, min = 3) {
+  const bgs = solid(backgrounds)
+  return pushAway(fg, bgs, (c) => Math.min(...bgs.map((b) => contrastRatio(c, b))) >= min)
+}
+
+const solid = (colors) => colors.map(normalizeColor).filter((c) => typeof c === 'string' && c[0] === '#')
+
+const TEXT_MIN = 4.5 // WCAG AA
+const WHITE_FROM = 3.5 // white text this close to AA gets there by deepening the bubble a little
+
+const worstContrast = (color, bgs) => Math.min(...bgs.map((b) => contrastRatio(color, b)))
+
+// The one rule for light or dark ink: text, names, links and icons follow it.
+const takesWhite = (bgs) => worstContrast('#ffffff', bgs) >= WHITE_FROM
+
+// Walks the lightness of `fg` away from `bgs` until it `reads`, toward the ink
+// the bubble's text has. One direction for the whole walk.
+function pushAway (fg, bgs, reads) {
   fg = normalizeColor(fg)
-  if (typeof fg !== 'string' || fg[0] !== '#') return fg
-  const bgs = backgrounds.map(normalizeColor).filter((c) => typeof c === 'string' && c[0] === '#')
-  if (bgs.length === 0) return fg
-  const worst = (c) => Math.min(...bgs.map((b) => contrastRatio(c, b)))
-  if (worst(fg) >= min) return fg
-  const bgLum = bgs.reduce((sum, b) => sum + relativeLuminance(b), 0) / bgs.length
-  const dir = bgLum > 0.35 ? -1 : 1
+  if (typeof fg !== 'string' || fg[0] !== '#' || bgs.length === 0 || reads(fg)) return fg
+  const dir = takesWhite(bgs) || worstContrast('#ffffff', bgs) > worstContrast('#000000', bgs) ? 1 : -1
   let [h, s, l] = hexToHsl(fg)
   let best = fg
   for (let i = 0; i < 50; i++) {
     l = Math.min(1, Math.max(0, l + dir * 0.02))
     best = hslToHex(h, s, l)
-    if (worst(best) >= min || l <= 0 || l >= 1) break
+    if (reads(best) || l <= 0 || l >= 1) break
   }
   return best
+}
+
+/**
+ * Text color of a bubble and the bubble colors themselves, for any pair a user
+ * can ask for. Both ends of a gradient count: the text runs over all of it.
+ * Usual colors come back untouched. Saturated mid tones (a red, a blue) take
+ * white text, as everywhere in Telegram: black passes there on paper, but names
+ * and links turn to mud. An end that does not suit the text color moves just
+ * far enough toward the other end.
+ */
+function bubblePalette (one, two) {
+  const usual = lightOrDark(one) === 'light' ? '#000' : '#fff'
+  const ends = [one, two].map(normalizeColor)
+  if (!ends.every((c) => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))) return { colors: [one, two], textColor: usual }
+  const worst = (text) => worstContrast(text, ends)
+  const other = usual === '#000' ? '#fff' : '#000'
+  const textColor = takesWhite(ends) ? '#fff'
+    : worst(usual) < TEXT_MIN && worst(other) > worst(usual) ? other : usual
+  if (worst(textColor) >= TEXT_MIN) return { colors: [one, two], textColor }
+  const step = textColor === '#000' ? '#ffffff' : '#000000'
+  const colors = ends.map((c) => {
+    for (let a = 0; a < 1; a += 0.04) {
+      const mixed = blend(step, c, a)
+      if (contrastRatio(textColor, mixed) >= TEXT_MIN) return mixed
+    }
+    return step
+  })
+  return { colors, textColor }
+}
+
+// `color` laid over `base` at `alpha`, as a solid color.
+function blend (color, base, alpha) {
+  const a = hexToRgb(normalizeColor(color))
+  const b = hexToRgb(normalizeColor(base))
+  return rgbToHex(a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))))
+}
+
+/**
+ * `color` as text on a block tinted with that same color (a reply chip, a role
+ * pill): readable on the bubble and on the tint, which moves with the color.
+ */
+function readableOnTint (color, bubble, tint, min) {
+  const bgs = solid(bubble)
+  return pushAway(color, bgs, (c) => bgs.every((b) => contrastRatio(c, b) >= min && contrastRatio(c, blend(c, b, tint)) >= min))
 }
 
 // The three text levels of a theme as SOLID colors: the text color settled
 // toward the bubble by the style's alpha for that level (styles.js
 // `labels`). Solid, not globalAlpha, so emoji in a run keep full strength.
-function labelColors (style, textColor, bubble) {
+function labelColors (style, textColor, bubbles) {
   const levels = style.labels[textColor === '#000' ? 'light' : 'dark']
-  const a = hexToRgb(normalizeColor(textColor))
-  const b = hexToRgb(normalizeColor(bubble))
-  const mix = (alpha) => alpha >= 1 ? textColor : rgbToHex(a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha))))
-  return { label: textColor, secondary: mix(levels.secondary), tertiary: mix(levels.tertiary) }
+  const mix = (alpha) => blend(textColor, bubbles[0], alpha)
+  // On a mid-tone bubble a muted level stops being text: it keeps AA there.
+  const level = (alpha) => alpha >= 1 ? textColor : ensureContrast(mix(alpha), bubbles, TEXT_MIN)
+  return { label: textColor, secondary: level(levels.secondary), tertiary: level(levels.tertiary) }
+}
+
+const MIN_GLYPH_CONTRAST = 1.9
+
+/** Color of a small icon on a solid disc: white, dark where white would drown. */
+function glyphOn (disc) {
+  const color = normalizeColor(disc)
+  const drowns = typeof color === 'string' && color[0] === '#' && contrastRatio('#ffffff', color) < MIN_GLYPH_CONTRAST
+  return drowns ? '#1b1a20' : '#ffffff'
 }
 
 module.exports = {
-  ColorContrast, hexToRgb, rgbToHex, normalizeColor, colorLuminance, lightOrDark, parseBackgroundColor, hexToHsl, hslToHex, relativeLuminance, contrastRatio, ensureContrast, labelColors
+  glyphOn,
+  bubblePalette,
+  ColorContrast,
+  hexToRgb,
+  rgbToHex,
+  normalizeColor,
+  colorLuminance,
+  lightOrDark,
+  parseBackgroundColor,
+  hexToHsl,
+  hslToHex,
+  relativeLuminance,
+  contrastRatio,
+  ensureContrast,
+  readableOnTint,
+  blend,
+  labelColors
 }

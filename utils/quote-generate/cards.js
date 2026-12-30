@@ -26,7 +26,7 @@ const { drawLabel, drawRoundRect, capHeight, setOptical } = require('./canvas-ut
 const { leaf, custom, box, measure, place, render } = require('./layout-box')
 const { fontMetrics, loadCustomEmojiImage } = require('./text-prepare')
 const { downloadMediaImage } = require('./media')
-const { hexToRgb, colorLuminance } = require('./color')
+const { hexToRgb, colorLuminance, glyphOn, readableOnTint } = require('./color')
 
 // Card tokens (logical px). Type scale stays body 24 / small 19 / micro 15.
 const CARD = {
@@ -79,7 +79,7 @@ function maxTextHeight (fontSize, lines) {
 async function text (str, entities, size, color, maxW, lines, o, align) {
   if (!str) return null
   try {
-    const c = await drawMultilineText(String(str), entities || [], size, color, 0, size, maxW, maxTextHeight(size, lines), o.emojiBrand, o.telegram, align)
+    const c = await drawMultilineText(String(str), entities || [], size, color, 0, size, maxW, maxTextHeight(size, lines), o.emojiBrand, o.telegram, align, o.accents)
     return c.width > 1 ? c : null
   } catch (err) {
     console.warn('cards: text render failed:', err.message)
@@ -185,7 +185,7 @@ function checkboxLeaf (done, o) {
         ctx.beginPath()
         ctx.arc(cx, cy, d / 2, 0, Math.PI * 2)
         ctx.fill()
-        ctx.strokeStyle = '#fff'
+        ctx.strokeStyle = glyphOn(o.accent)
         ctx.lineWidth = o.s(2)
         ctx.lineCap = 'round'
         ctx.lineJoin = 'round'
@@ -269,10 +269,14 @@ function drawStar (size, color) {
   return c
 }
 
+// Stars gold is a brand color: it moves only where it would really vanish.
+const MIN_STAR_CONTRAST = 2.1
+
 // "★ 50" pill in Stars gold, tinted like the header role tag.
 function starPill (count, o) {
   const { s, P } = o
-  const gold = o.light ? CARD.star.light : CARD.star.dark
+  const stars = o.light ? CARD.star.light : CARD.star.dark
+  const gold = o.surfaces ? readableOnTint(stars, o.surfaces, P.tag.tint, MIN_STAR_CONTRAST) : stars
   const label = drawLabel(Number(count).toLocaleString('en-US'), s(P.fonts.micro), gold, { bold: true })
   const lo = label.optical
   const band = label.height - lo.t - lo.b

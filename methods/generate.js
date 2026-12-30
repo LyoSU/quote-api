@@ -5,6 +5,8 @@ const sharp = require('sharp')
 const { parseBackgroundColor, lightOrDark, hexToHsl, hslToHex, hexToRgb } = require('../utils/quote-generate/color')
 const { brands: emojiBrands } = require('../utils/emoji-image')
 const { SP } = require('../utils/quote-generate/composer')
+const { planRun } = require('../utils/quote-generate/skins/plan')
+const { drawFigure } = require('../utils/quote-generate/skins/figure')
 const { getStyle } = require('../utils/quote-generate/styles')
 
 const QUOTE_TYPES = ['quote', 'image', 'stories', 'png']
@@ -501,8 +503,11 @@ module.exports = async function generate (parm) {
   for (const message of validMessages) {
     normalizeMessage(message)
     // Style preset ('glass' | 'classic' …) is per request; the renderer reads
-    // it per message. Unknown values fall back to the default in styles.js.
-    if (parm.style) message.style = String(parm.style)
+    // it per message. A message may carry its own (its author's choice), which
+    // wins. Unknown values fall back to the default in styles.js.
+    if (message.style) message.style = String(message.style)
+    else if (parm.style) message.style = String(parm.style)
+    if (parm.avatarFilter && !message.avatarFilter) message.avatarFilter = String(parm.avatarFilter)
     message.picture = picture
   }
 
@@ -510,7 +515,6 @@ module.exports = async function generate (parm) {
   // neighbours), like consecutive messages in Telegram. The avatar (and with
   // it the bubble tail) belongs to the LAST message of a group only — the
   // reserved left column keeps the other bubbles aligned.
-  const avatarTop = getStyle(parm.style, picture).avatarAlign === 'top'
   for (let i = 0; i < validMessages.length; i++) {
     const prevSame = i > 0 && validMessages[i - 1].chatId === validMessages[i].chatId
     const nextSame = i < validMessages.length - 1 && validMessages[i + 1].chatId === validMessages[i].chatId
@@ -524,9 +528,11 @@ module.exports = async function generate (parm) {
     let end = start
     while (end + 1 < validMessages.length && validMessages[end + 1].chatId === validMessages[start].chatId) end++
     const run = validMessages.slice(start, end + 1)
+    const avatarTop = getStyle(run[0].style, picture).avatarAlign === 'top'
     const wanted = run.some((m) => m.avatar)
     run.forEach((m) => { m.avatar = false })
     validMessages[avatarTop ? start : end].avatar = wanted
+    planRun(run, picture)
     start = end + 1
   }
 
@@ -572,9 +578,22 @@ module.exports = async function generate (parm) {
 
   // Filter nulls (failed messages) while preserving order, keeping each
   // image paired with its source message (for grouped-margin decisions).
-  const pairs = validMessages
+  const rendered = validMessages
     .map((message, i) => ({ message, image: quoteImages[i] }))
     .filter((p) => p.image)
+  // Themed messages come back as content (composer.js): neighbours of one plan
+  // are drawn as one figure.
+  const pairs = []
+  for (let i = 0; i < rendered.length; i++) {
+    const { message, image } = rendered[i]
+    if (!image.plan) {
+      pairs.push({ message, image })
+      continue
+    }
+    const contents = [image]
+    while (i + 1 < rendered.length && rendered[i + 1].image.plan === image.plan) contents.push(rendered[++i].image)
+    pairs.push({ message, image: await drawFigure(contents, scale) })
+  }
   const filteredImages = pairs.map((p) => p.image)
 
   if (filteredImages.length === 0) {

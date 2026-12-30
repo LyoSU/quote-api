@@ -202,9 +202,13 @@ const STYLES = { glass, classic }
 // name, with the tail on that corner — like a post on t.me. In a long quote a
 // bottom avatar ends up many lines away from the name it belongs to.
 const PICTURE = {}
-for (const [key, style] of Object.entries(STYLES)) {
-  PICTURE[key] = style.avatarAlign === 'top' ? style : { ...style, avatarAlign: 'top' }
+function addStyles (styles) {
+  for (const [key, style] of Object.entries(styles)) {
+    STYLES[key] = style
+    PICTURE[key] = style.avatarAlign === 'top' ? style : { ...style, avatarAlign: 'top' }
+  }
 }
+addStyles(STYLES)
 
 // Unknown / missing name → glass. `picture` selects the picture layout.
 function getStyle (name, picture = false) {
@@ -213,3 +217,6 @@ function getStyle (name, picture = false) {
 }
 
 module.exports = { STYLES, getStyle, glass, classic, concentric }
+
+// Themed bubbles build on the presets above, so they register last.
+addStyles(require('./skins').SKINS)

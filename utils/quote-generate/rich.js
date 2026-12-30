@@ -134,7 +134,7 @@ async function drawRich (rich, o) {
     if (!prepared.segments.length) return null
     const maxH = Number.isFinite(lines) ? fontMetrics(size).ascent + (lines - 0.5) * lineH(size) : 0
     const layout = shrinkWrap(prepared, Math.max(1, width), maxH)
-    return { canvas: renderText(layout, prepared, color), cut: !!layout.truncated }
+    return { canvas: renderText(layout, prepared, color, 'start', o.accents), cut: !!layout.truncated }
   }
 
   // "клієнтами.…" reads as a typo: trailing punctuation yields to the ellipsis.

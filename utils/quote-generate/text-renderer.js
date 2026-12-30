@@ -21,9 +21,10 @@ const { renderText } = require('./text-render')
  * @param {string} emojiBrand - Emoji brand
  * @param {object} telegram - Telegraf instance
  * @param {string} [align] - 'start' (default) | 'center': line alignment within the block
+ * @param {object} [accents] - { mention, monospace } colors; default: the theme's
  * @returns {Canvas}
  */
-async function drawMultilineText (text, entities, fontSize, fontColor, textX, textY, maxWidth, maxHeight, emojiBrand, telegram, align) {
+async function drawMultilineText (text, entities, fontSize, fontColor, textX, textY, maxWidth, maxHeight, emojiBrand, telegram, align, accents) {
   const prepared = await prepareText(text, entities, fontSize, emojiBrand, telegram)
 
   if (prepared.segments.length === 0) {
@@ -34,7 +35,7 @@ async function drawMultilineText (text, entities, fontSize, fontColor, textX, te
   // Use shrink-wrap for multi-line text, plain layout for single-line
   const layout = shrinkWrap(prepared, maxWidth, maxHeight)
 
-  const canvas = renderText(layout, prepared, fontColor, align)
+  const canvas = renderText(layout, prepared, fontColor, align, accents)
   // Callers that must keep a trailing element visible (the emoji status after
   // a name) need to know the text was cut with "…".
   canvas.truncated = !!layout.truncated

@@ -197,7 +197,9 @@ async function resolveAvatarImage (user, telegram) {
   return avatarImage
 }
 
-async function drawAvatar (user, telegram) {
+// `square` keeps the whole picture at a higher resolution, for skins that use
+// the avatar as a photo rather than a badge.
+async function drawAvatar (user, telegram, { square = false } = {}) {
   try {
     const avatarImage = await downloadAvatarImage(user, telegram)
 
@@ -207,13 +209,14 @@ async function drawAvatar (user, telegram) {
       const srcW = avatarImage.naturalWidth || avatarImage.width
       const srcH = avatarImage.naturalHeight || avatarImage.height
       const side = Math.min(srcW, srcH)
-      const avatarSize = Math.min(side, 320)
+      const avatarSize = Math.min(side, square ? 640 : 320)
 
       const canvas = createCanvas(avatarSize, avatarSize)
       const canvasCtx = canvas.getContext('2d')
 
       canvasCtx.beginPath()
-      canvasCtx.arc(avatarSize / 2, avatarSize / 2, avatarSize / 2, 0, Math.PI * 2, true)
+      if (square) canvasCtx.rect(0, 0, avatarSize, avatarSize)
+      else canvasCtx.arc(avatarSize / 2, avatarSize / 2, avatarSize / 2, 0, Math.PI * 2, true)
       canvasCtx.save()
       canvasCtx.clip()
       canvasCtx.closePath()

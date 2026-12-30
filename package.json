@@ -10,7 +10,7 @@
     "start": "node index.js",
     "lint": "eslint --ext js .",
     "lint:fix": "eslint --fix --ext js .",
-    "test": "node test-metrics.js && node test-style.js && node test-attachments.js && node test-fixes.js",
+    "test": "node test-metrics.js && node test-style.js && node test-attachments.js && node test-fixes.js && node test-skins.js",
     "test:visual": "node test-real.js",
     "test:regression": "node test-visual.js",
     "test:golden": "node test-diff.js"

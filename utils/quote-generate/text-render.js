@@ -28,9 +28,10 @@ const SPOILER_ALPHA = 0.15
 /**
  * Render laid-out text to a canvas. Segment x positions are already in
  * visual (bidi) order; an RTL paragraph's lines are right-aligned.
+ * `accents`: { mention, monospace } of the bubble; by default picked per theme.
  * `align: 'center'` centers every line in the block (cards' centered column).
  */
-function renderText (layout, prepared, fontColor, align = 'start') {
+function renderText (layout, prepared, fontColor, align = 'start', accents = null) {
   const { lines, width, height } = layout
   const { segments, fontSize, emojiSize } = prepared
 
@@ -46,7 +47,7 @@ function renderText (layout, prepared, fontColor, align = 'start') {
 
   const rgb = rgbOf(fontColor)
   const lightBubble = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) < 128
-  const theme = lightBubble ? THEME.light : THEME.dark
+  const theme = accents || (lightBubble ? THEME.light : THEME.dark)
   const ruleH = Math.max(1, Math.round(fontSize * 0.07))
 
   let currentFont = null
@@ -181,4 +182,4 @@ function opticalInsets (ctx, layout, prepared) {
   return [first.y - topOf(first), Math.ceil(height) - last.y - emojiOnlyBottom]
 }
 
-module.exports = { renderText }
+module.exports = { THEME, renderText }

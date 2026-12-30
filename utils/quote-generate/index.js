@@ -17,11 +17,13 @@ const { drawQuote, drawTag, headerReserve } = require('./composer')
 const { applySpoiler } = require('./spoiler')
 const { drawLabel } = require('./canvas-utils')
 const { fontMetrics, loadCustomEmojiImage } = require('./text-prepare')
-const { resolveAccent, peerColorIndex } = require('./accent-colors')
+const { resolveAccent, peerAccent } = require('./accent-colors')
 const { loadIcons, drawVoiceRow, drawDocumentRow, drawAudioRow, formatDuration } = require('./attachments')
-const { lightOrDark, colorLuminance, ensureContrast, labelColors } = require('./color')
-const { NAME_COLORS_LIGHT, NAME_COLORS_DARK } = require('./constants')
+const { bubblePalette, colorLuminance, ensureContrast, readableOnTint, blend, labelColors } = require('./color')
+const { THEME } = require('./text-render')
 const { getStyle } = require('./styles')
+const { planFigure } = require('./skins/plan')
+const { filterAvatar } = require('./avatar-filters')
 const { drawCard, drawTopicLine, drawStoryRing } = require('./cards')
 const { drawRich } = require('./rich')
 
@@ -139,6 +141,10 @@ class QuoteGenerate {
   async generate (backgroundColorOne, backgroundColorTwo, message, width, height, scale, emojiBrand) {
     await loadIcons() // warm white icon sprites (no-op after first call)
     const style = getStyle(message.style, !!message.picture) // unknown / missing → glass
+    // A themed bubble (skins/) brings its own palette and layout plan.
+    const plan = message.plan || (style.skin ? planFigure(style, [message]) : null)
+    const skin = plan && plan.skin
+    if (style.colors) [backgroundColorOne, backgroundColorTwo] = style.colors
     scale = scale || 2
     if (!Number.isFinite(scale) || scale < 1) scale = 1
     if (scale > 20) scale = 20
@@ -146,53 +152,70 @@ class QuoteGenerate {
     // margin), so a 512 request really fits a 512px sticker at 1:1. Everything
     // below works with the content width: what is left inside the bubble.
     const outerWidth = Math.max(1, (width || 512) * scale)
-    const chrome = (style.avatar + style.avatarGap + 2 * style.space.inset.x + style.shadowPad) * scale
+    const chrome = (style.avatar + style.avatarGap + 2 * style.space.inset.x + style.shadowPad + (plan ? plan.chrome : 0)) * scale
     width = Math.max(160 * scale, outerWidth - chrome)
     // Floor of 2× the font: text budgets are `height - fontSize`, and a
     // nonpositive budget would mean "unlimited" to the layout (≥ one line).
     height = Math.max(48 * scale, (Number(height) || 512) * scale)
     const maxLines = Math.max(1, Math.min(style.maxLines, Number(message.maxLines) || style.maxLines))
 
-    const backStyle = lightOrDark(backgroundColorOne)
-    const nameColorArray = backStyle === 'light' ? NAME_COLORS_LIGHT : NAME_COLORS_DARK
-    const bubbleColors = [backgroundColorOne, backgroundColorTwo]
+    const { colors: bubbleColors, textColor: themeText } = bubblePalette(backgroundColorOne, backgroundColorTwo)
+    ;[backgroundColorOne, backgroundColorTwo] = bubbleColors
+    const lightBubble = themeText === '#000'
 
     // Telegram accent color (from.accentColorId) wins over the id-derived one.
     // Either way the color is kept as is unless it truly fails on this bubble.
-    const lightBubble = backStyle === 'light'
     const senderAccent = resolveAccent(message.from && message.from.accentColorId, lightBubble)
-    const nameColor = ensureContrast(
-      senderAccent ? senderAccent[0] : nameColorArray[peerColorIndex(message.from && message.from.id)],
-      bubbleColors, style.nameContrast
+    const minContrast = style.textContrast || style.nameContrast
+    // On the title bar of a window the name is not on the body's color.
+    const readable = (color, on = bubbleColors) => ensureContrast(color, on, minContrast)
+    const headerColors = skin && skin.headerColors ? skin.headerColors : bubbleColors
+    const nameColor = readable(
+      (skin && skin.nameColor) || (senderAccent ? senderAccent[0] : peerAccent(message.from && message.from.id, lightBubble)),
+      headerColors
     )
+    // The same accent inside the bubble: players, quote bars.
+    const accentColor = skin && skin.headerColors ? readable(senderAccent ? senderAccent[0] : skin.headerColors[0]) : nameColor
+    const metaColor = skin && skin.metaColor ? readable(skin.metaColor, headerColors) : null
+    // Links and code follow the bubble too: a fixed blue sinks on mid tones.
+    const codeSurfaces = [...bubbleColors, ...bubbleColors.filter((c) => c[0] === '#').map((c) => blend(themeText, c, style.code.fill))]
+    const accents = {
+      mention: readable(THEME[lightBubble ? 'light' : 'dark'].mention),
+      monospace: readable(THEME[lightBubble ? 'light' : 'dark'].monospace, codeSurfaces)
+    }
 
     // Name is noticeably smaller than the message text (like Telegram), so
     // the eye lands on the content first.
     const nameSize = style.fonts.name * scale
-    const themeText = backStyle === 'light' ? '#000' : '#fff'
-    const labels = labelColors(style, themeText, backgroundColorOne)
+    const labels = labelColors(style, themeText, bubbleColors)
 
     // What shares the header row with the name is rendered first: the name is
     // laid out into the width that is left, so it only ever ends with "…"
     // when the bubble is already as wide as it can get.
     const viaBotCanvas = message.viaBot
-      ? drawLabel(`via @${String(message.viaBot).replace(/^@/, '')}`, style.fonts.micro * scale, style.accentMeta ? nameColor : labels.secondary, style.accentMeta ? { alpha: 0.8 } : {})
+      ? drawLabel(`via @${String(message.viaBot).replace(/^@/, '')}`, style.fonts.micro * scale, metaColor || style.accentMeta ? metaColor || nameColor : labels.secondary, style.accentMeta && !metaColor ? { alpha: 0.8 } : {})
       : null
     const tagCanvas = message.senderTag
-      ? drawTag(String(message.senderTag), message.senderTagRole || 'member', style, (v) => v * scale, themeText, labels.tertiary)
+      ? metaColor
+        ? drawLabel(String(message.senderTag), style.fonts.micro * scale, metaColor)
+        : drawTag(String(message.senderTag), message.senderTagRole || 'member', style, (v) => v * scale, themeText, labels.tertiary, (color) => readableOnTint(color, bubbleColors, style.tag.tint, minContrast))
       : null
-    const nameWidth = Math.max(40 * scale, width - headerReserve(style, scale, viaBotCanvas, tagCanvas))
+    const nameWidth = Math.max(40 * scale, width - headerReserve(style, scale, viaBotCanvas, tagCanvas) + (plan ? plan.headerExtra * scale : 0))
 
-    const fontSize = 24 * scale
+    const fontSize = ((plan && plan.fontSize) || 24) * scale
+    // Typeface of a skin: one more style run over the whole text.
+    const inSkinFont = (text, entities) => plan && plan.font
+      ? [...(Array.isArray(entities) ? entities : []), { type: plan.font, offset: 0, length: text.length }]
+      : entities
     const hasAlbum = Array.isArray(message.album) && message.album.length > 0
-    let textColor = backStyle === 'light' ? '#000' : '#fff'
+    let textColor = themeText
 
     // The downloads don't depend on each other: all of them start here, each
     // is awaited where its result is drawn (same order, same output).
     const statusP = message.from && message.from.emoji_status
       ? loadCustomEmojiImage(String(message.from.emoji_status), this.telegram).catch(() => null)
       : null
-    const cardP = early(drawCard(message, { scale, style, accent: nameColor, textColor, labels, width, telegram: this.telegram, emojiBrand }))
+    const cardP = early(drawCard(message, { accents, surfaces: bubbleColors, scale, style, accent: accentColor, textColor, labels, width, telegram: this.telegram, emojiBrand }))
 
     // Media caps at ⅔ of the quote width (like Telegram photos). The caption
     // wraps to the media, never the other way round.
@@ -221,7 +244,7 @@ class QuoteGenerate {
       mediaP = early(this.download(media, maxMediaSize, type, !!message.mediaCrop, this.telegram))
     }
 
-    const avatarP = message.avatar && message.from ? early(drawAvatar(message.from, this.telegram)) : null
+    const avatarP = message.avatar && message.from ? early(drawAvatar(message.from, this.telegram, { square: !!skin && skin.portrait === 'avatar' })) : null
 
     const reply = message.replyMessage
     const replyHasMedia = !!(reply && reply.media && (reply.media.fileId || reply.media.kind))
@@ -244,12 +267,13 @@ class QuoteGenerate {
     if (message.from && message.from.name !== false && (message.from.name || message.from.first_name || message.from.last_name)) {
       let name = message.from.name || `${message.from.first_name || ''} ${message.from.last_name || ''}`.trim()
       if (!name) name = 'User'
+      if (skin && skin.header === 'signature') name += `, ${messageYear(message)}`
 
-      const nameEntities = [{
+      const nameEntities = inSkinFont(name, [{
         type: 'bold',
         offset: 0,
         length: name.length
-      }]
+      }])
 
       // Emoji status: a placeholder emoji carries the custom-emoji entity. It
       // is appended only once the image is in hand — when the lookup fails
@@ -394,7 +418,7 @@ class QuoteGenerate {
     // Rich Message blocks (rich.js) replace the plain text; on failure the
     // flattened fallback in message.text renders as usual.
     if (message.rich && !bigEmoji) {
-      textCanvas = await drawRich(message.rich, { style, scale, textColor, accent: nameColor, light: backStyle === 'light', maxWidth: width, emojiBrand, telegram: this.telegram })
+      textCanvas = await drawRich(message.rich, { style, accents, scale, textColor, accent: accentColor, light: lightBubble, maxWidth: width, emojiBrand, telegram: this.telegram })
         .catch((error) => { console.error('Failed to render rich message:', error.message); return null })
     }
     if (message.text && !bigEmoji && !textCanvas) {
@@ -412,7 +436,7 @@ class QuoteGenerate {
             const size = part.code ? codeSize : fontSize
             const wrap = part.code ? codeWidth : (part.quote || message.isQuote) ? quoteWidth : textWidth
             const canvas = await drawMultilineText(
-              part.text, part.entities, size, textColor,
+              part.text, inSkinFont(part.text, part.entities), size, textColor,
               0, size, wrap, Math.min(height - size, maxTextHeight(size, linesLeft)), emojiBrand, this.telegram
             )
             textBlocks.push({ canvas, quote: part.quote, code: part.code })
@@ -421,8 +445,8 @@ class QuoteGenerate {
           textCanvas = textBlocks[0] && textBlocks[0].canvas
         } else {
           textCanvas = await drawMultilineText(
-            text, message.entities, fontSize, textColor,
-            0, fontSize, message.isQuote ? quoteWidth : textWidth, Math.min(height - fontSize, maxTextHeight(fontSize, maxLines)), emojiBrand, this.telegram
+            text, inSkinFont(text, message.entities), fontSize, textColor,
+            0, fontSize, message.isQuote ? quoteWidth : textWidth, Math.min(height - fontSize, maxTextHeight(fontSize, maxLines)), emojiBrand, this.telegram, plan && plan.align, accents
           )
         }
       } catch (error) {
@@ -432,7 +456,7 @@ class QuoteGenerate {
           textBlocks = null
           textCanvas = await drawMultilineText(
             text, [], fontSize, textColor,
-            0, fontSize, message.isQuote ? quoteWidth : textWidth, Math.min(height - fontSize, maxTextHeight(fontSize, maxLines)), emojiBrand, this.telegram
+            0, fontSize, message.isQuote ? quoteWidth : textWidth, Math.min(height - fontSize, maxTextHeight(fontSize, maxLines)), emojiBrand, this.telegram, plan && plan.align, accents
           )
         } catch (retryError) {
           console.error('Failed to render plain text fallback:', retryError.message)
@@ -446,6 +470,7 @@ class QuoteGenerate {
       try {
         avatarCanvas = await avatarP
         if (!avatarCanvas || avatarCanvas.photoFailed) this.degraded = true
+        avatarCanvas = filterAvatar(avatarCanvas, message.avatarFilter)
       } catch (error) {
         this.degraded = true
         console.warn('Error drawing avatar:', error.message)
@@ -458,9 +483,9 @@ class QuoteGenerate {
       try {
         const chatId = message.replyMessage.chatId || 0
         const replyAccent = resolveAccent(message.replyMessage.accentColorId, lightBubble)
-        const replyNameColor = ensureContrast(
-          replyAccent ? replyAccent[0] : nameColorArray[peerColorIndex(chatId)],
-          bubbleColors, style.nameContrast
+        const replyNameColor = readableOnTint(
+          replyAccent ? replyAccent[0] : peerAccent(chatId, lightBubble),
+          bubbleColors, skin ? blk.tint : 0, minContrast
         )
         // The chip lives inside the bubble: its texts get what is left after
         // the chip padding and the media thumbnail.
@@ -528,10 +553,10 @@ class QuoteGenerate {
     if (message.voice && typeof message.voice === 'object') {
       attachment = drawVoiceRow(
         message.voice.waveform, message.voice.duration,
-        nameColor, textColor, scale, attachMaxW, labels.tertiary
+        accentColor, textColor, scale, attachMaxW, labels.tertiary
       )
     } else if (message.document) {
-      attachment = drawDocumentRow(message.document, nameColor, textColor, scale, attachMaxW, labels.tertiary)
+      attachment = drawDocumentRow(message.document, accentColor, textColor, scale, attachMaxW, labels.tertiary)
     } else if (message.audio) {
       let audioThumb = null
       if (audioThumbP) {
@@ -541,7 +566,7 @@ class QuoteGenerate {
           console.warn('Failed to load audio thumb:', error.message)
         }
       }
-      attachment = drawAudioRow(message.audio, nameColor, textColor, scale, attachMaxW, audioThumb, labels.tertiary)
+      attachment = drawAudioRow(message.audio, accentColor, textColor, scale, attachMaxW, audioThumb, labels.tertiary)
     }
     if (!attachment && card) attachment = card.canvas
 
@@ -576,15 +601,16 @@ class QuoteGenerate {
       attachment: attachment ? { canvas: attachment } : null,
       isForward,
       forwardLabel,
-      nameColor,
+      nameColor: accentColor,
       tag: tagCanvas,
       maxWidth: width,
       viaBot: viaBotCanvas,
-      topic: nameCanvas ? await drawTopicLine(message.topic, { scale, style, textColor, labels, accent: nameColor, telegram: this.telegram, emojiBrand }) : null,
+      topic: nameCanvas && !skin ? await drawTopicLine(message.topic, { scale, style, textColor, labels, accent: accentColor, telegram: this.telegram, emojiBrand }) : null,
       groupPos: message.groupPos || 'single',
       isQuote: !!message.isQuote,
       captionAbove: !!message.captionAboveMedia,
-      style
+      style,
+      plan
     })
   }
 }
@@ -597,6 +623,12 @@ class QuoteGenerate {
 // next line's baseline would pass it, so aim between line N and N+1.
 function maxTextHeight (fontSize, lines) {
   return fontMetrics(fontSize).ascent + (lines - 0.5) * fontSize * 1.2
+}
+
+// Year for a quote card's signature: the message's own when it is known.
+function messageYear (message) {
+  const ms = Number(message.date) * 1000
+  return new Date(ms > 0 ? ms : Date.now()).getFullYear()
 }
 
 // Line count of a rendered text canvas (metric height → lines).

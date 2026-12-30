@@ -1,11 +1,3 @@
-const NAME_COLORS_LIGHT = [
-  '#FC5C51', '#FA790F', '#895DD5', '#0FB297', '#0FC9D6', '#3CA5EC', '#D54FAF'
-]
-
-const NAME_COLORS_DARK = [
-  '#FF8E86', '#FFA357', '#B18FFF', '#4DD6BF', '#45E8D1', '#7AC9FF', '#FF7FD5'
-]
-
 const AVATAR_COLORS = [
   ['#FF885E', '#FF516A'], ['#FFCD6A', '#FFA85C'], ['#E0A2F3', '#D669ED'],
   ['#A0DE7E', '#54CB68'], ['#53EDD6', '#28C9B7'], ['#72D5FD', '#2A9EF1'],
@@ -81,13 +73,16 @@ const KINSOKU_END = new Set([
 const ARABIC_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/
 const FONT_FAMILY = 'NotoSans'
 const FONT_FAMILY_ARABIC = 'Vazirmatn'
+// Quote-card skins. Noto Serif ships with fonts-noto in the Docker image; the
+// rest are fallbacks for development machines.
+const FONT_FAMILY_SERIF = '"Noto Serif", "PT Serif", Georgia, serif'
 const fontFamily = (text) => ARABIC_REGEX.test(text) ? FONT_FAMILY_ARABIC : FONT_FAMILY
 
 module.exports = {
   ARABIC_REGEX: ARABIC_REGEX,
   fontFamily: fontFamily,
-  NAME_COLORS_LIGHT: NAME_COLORS_LIGHT,
-  NAME_COLORS_DARK: NAME_COLORS_DARK,
+  FONT_FAMILY: FONT_FAMILY,
+  FONT_FAMILY_SERIF: FONT_FAMILY_SERIF,
   AVATAR_COLORS: AVATAR_COLORS,
   BREAK_REGEX: BREAK_REGEX,
   SPACE_REGEX: SPACE_REGEX,

@@ -7,7 +7,7 @@
 // themselves from children, and all distances are between visible bounds.
 
 const { createCanvas } = require('canvas')
-const { drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawQuoteIcon, drawLabel, drawForwardLabel, setOptical } = require('./canvas-utils')
+const { drawRoundRect, drawGradientRoundRect, paintGlass, roundImage, drawQuoteIcon, drawLabel, drawForwardLabel, setOptical, applyShadow } = require('./canvas-utils')
 const { paintMediaBadges } = require('./attachments')
 const { leaf, box, measure, place, render } = require('./layout-box')
 const { glass } = require('./styles')
@@ -40,7 +40,8 @@ function drawQuote (options) {
     groupPos = 'single', // single | first | middle | last — corners facing a same-sender neighbour flatten
     isQuote,
     captionAbove, // Telegram "show caption above media"
-    style
+    style,
+    plan = null // themed bubble (skins/plan.js): hand the content over instead of drawing it
   } = options
 
   const P = style || SP
@@ -54,6 +55,7 @@ function drawQuote (options) {
   // Bare media (sticker, big emoji, round video) has no bubble and no name.
   const isSticker = mediaType === 'sticker' || mediaType === 'video_note'
   const nameCanvas = isSticker ? null : name
+  const themed = !!plan && !isSticker
 
   // Vertical rhythm: text over text is tighter than anything next to a block.
   const stackGap = (a, b) => s(a.role === 'text' && b.role === 'text' ? sp.stackTight : sp.stack)
@@ -92,9 +94,9 @@ function drawQuote (options) {
     } else {
       // Context, not a second name: regular weight in the secondary level,
       // tucked under the name as one header (like the topic line above it).
-      const muted = labelColors(P, background.textColor || '#fff', background.colorOne).secondary
+      const muted = labelColors(P, background.textColor || '#fff', [background.colorOne, background.colorTwo]).secondary
       forwardNode = leaf(drawLabel(forwardLabel, s(P.fonts.micro), muted, { maxWidth }), { role: 'text' })
-      if (headerNode) {
+      if (headerNode && !themed) {
         headerNode = box({ dir: 'col', role: 'text', stretch: true, gap: s(sp.inline), children: [headerNode, forwardNode] })
         forwardNode = null
       }
@@ -128,7 +130,7 @@ function drawQuote (options) {
 
   // Media-only bubbles (photo with no caption/name/reply) are pure media:
   // the photo IS the bubble, rounded with the bubble radius.
-  const mediaOnly = !!mediaCanvas && !nameCanvas && !text && !reply && !forwardLabel && !attachment
+  const mediaOnly = !themed && !!mediaCanvas && !nameCanvas && !text && !reply && !forwardLabel && !attachment
 
   // Grouped bubbles flatten the left corners that face their neighbours
   // (styles with uniform corners keep them round).
@@ -146,7 +148,8 @@ function drawQuote (options) {
   // the media corners inherit the bubble's own radii.
   const isRound = mediaType === 'video_note' // round video — circular mask
   const hasCaption = Boolean(text) || (Array.isArray(textBlocks) && textBlocks.length > 0) || Boolean(attachment)
-  const flushable = !!mediaCanvas && !mediaOnly && !isSticker && !isRound
+  // A themed bubble frames its media: edge to edge it would cut the drawing.
+  const flushable = !!mediaCanvas && !mediaOnly && !isSticker && !isRound && !themed
   // A caption shown above the media moves the media to the bubble bottom.
   const textAbove = !!captionAbove && !!mediaCanvas && hasCaption && !attachment
   const flushBottom = flushable && (textAbove || !hasCaption)
@@ -166,7 +169,7 @@ function drawQuote (options) {
       mediaWidth = maxMediaSize
       mediaHeight = mediaCanvas.height * (maxMediaSize / mediaCanvas.width)
     }
-    const mr = s(P.minRadius) // inset corners: concentric radius bottoms out at the floor
+    const mr = s(themed ? 12 : P.minRadius) // inset corners: concentric radius bottoms out at the floor
     // Resolved at paint time, once the bubble width is known:
     // - a joint with the header/caption is square when the media spans the
     //   bubble — a rounded one nicks the bubble's straight side;
@@ -187,7 +190,7 @@ function drawQuote (options) {
     }
     mediaNode = leaf(mediaCanvas, {
       trim: false,
-      bleed: !isRound,
+      bleed: !isRound && !themed,
       w: isRound ? Math.min(mediaWidth, mediaHeight) : mediaWidth,
       h: isRound ? Math.min(mediaWidth, mediaHeight) : mediaHeight,
       paint: (ctx, n) => {
@@ -269,6 +272,16 @@ function drawQuote (options) {
     }
   }
 
+  const lightFill = background.textColor === '#000'
+  const column = textAbove
+    ? [headerNode, forwardNode, replyNode, textNode, mediaNode]
+    : [headerNode, forwardNode, replyNode, mediaNode, attachmentNode, textNode]
+
+  // skins/figure.js lays the messages of a run out in one figure.
+  if (themed) {
+    return { plan, lightFill, avatar, gap: stackGap, header: headerNode, media: mediaNode, body: column.filter((n) => n && n !== headerNode) }
+  }
+
   // ---- Tree ---------------------------------------------------------------
 
   const bubblePad = {
@@ -277,7 +290,6 @@ function drawQuote (options) {
     b: flushBottom ? 0 : s(sp.inset.y),
     l: s(sp.inset.x)
   }
-  const lightFill = background.textColor === '#000'
   const bubbleBg = (ctx, n) => {
     const one = background.colorOne
     const two = background.colorTwo
@@ -339,9 +351,7 @@ function drawQuote (options) {
       minW: mediaOnly ? 0 : s(P.minWidth),
       bg: bubbleBg,
       fg: bubbleRim,
-      children: textAbove
-        ? [headerNode, forwardNode, replyNode, textNode, mediaNode]
-        : [headerNode, forwardNode, replyNode, mediaNode, attachmentNode, textNode]
+      children: column
     })
   }
 
@@ -385,7 +395,7 @@ function drawQuote (options) {
 
   // Avatar bottom-left over the bubble tail (glass), or top-left level with
   // the bubble's top edge (classic).
-  if (avatar) {
+  if (avatar && P.avatar) {
     const avatarY = P.avatarAlign === 'top'
       ? shadowPadTop + s(P.avatarTop)
       : Math.max(0, height - shadowPad - s(P.avatar) - s(2))
@@ -401,11 +411,11 @@ function drawQuote (options) {
 // text) or plain muted text (member / unknown). The pill wraps the label's
 // visible band (cap line → baseline) with the token padding, so it is an
 // optical box like everything else.
-function drawTag (text, role, P, s, textColor, mutedColor) {
+function drawTag (text, role, P, s, textColor, mutedColor, readable = (c) => c) {
   const size = s(P.fonts.micro)
   const colors = P.tag.colors[role]
   if (!colors) return mutedColor ? drawLabel(text, size, mutedColor) : drawLabel(text, size, textColor, { alpha: P.microAlpha })
-  const color = textColor === '#000' ? colors.light : colors.dark
+  const color = readable(textColor === '#000' ? colors.light : colors.dark)
   const label = drawLabel(text, size, color)
   const o = label.optical
   const padX = s(P.tag.padX)
@@ -447,14 +457,6 @@ function paintSheen (rect, h, light) {
 
 // Soft drop shadow (no-op for flat styles). A light bubble takes the
 // lighter one: its edge is held by the rim's dark hairline already.
-function applyShadow (ctx, P, s, light = false) {
-  const sh = light && P.shadowLight ? P.shadowLight : P.shadow
-  if (!sh) return
-  ctx.shadowColor = sh.color
-  ctx.shadowBlur = s(sh.blur)
-  ctx.shadowOffsetY = s(sh.y)
-}
-
 // Crops an image/canvas to `aspect` (w/h), cover fit. Faces sit high in a
 // portrait, so a little more comes off the bottom than the top.
 function coverCrop (img, aspect) {

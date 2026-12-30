@@ -15,7 +15,9 @@ const {
   BREAK_REGEX, SPACE_REGEX, CJK_REGEX,
   ENTITY_TYPES_MONOSPACE, ENTITY_TYPES_MENTION,
   EMOJI_SCALE, LEFT_STICKY_PUNCTUATION, KINSOKU_START, KINSOKU_END,
-  fontFamily
+  fontFamily,
+  FONT_FAMILY,
+  FONT_FAMILY_SERIF
 } = require('./constants')
 
 // Shared segmenters (singletons, like pretext)
@@ -74,7 +76,10 @@ function resolveFont (styles, fontSize, text = '') {
 
   if (styles.includes('bold')) fontType += 'bold '
   if (styles.includes('italic')) fontType += 'italic '
-  if (styles.includes('monospace')) fontName = 'NotoSansMono'
+  // `serif` and `typewriter` come from skins (skins/), never from Telegram.
+  // Arabic script keeps its own typeface.
+  if (styles.includes('serif') && fontName === FONT_FAMILY) fontName = FONT_FAMILY_SERIF
+  if (styles.includes('monospace') || styles.includes('typewriter')) fontName = 'NotoSansMono'
 
   return `${fontType}${fontSize}px ${fontName}`
 }
